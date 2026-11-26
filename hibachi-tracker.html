@@ -3422,6 +3422,12 @@ function renderWeekStrip() {
   pb.onclick=printDailySheet;
   if (appMode==='guest' || isClosedDate(currentDate)) pb.style.display='none';
 
+  const gsb=document.createElement('button');
+  gsb.style.cssText=pb.style.cssText.replace('margin:5px 8px 5px 4px','margin:5px 4px 5px 0');
+  gsb.textContent='Grill Sheet';
+  gsb.onclick=printGrillSheet;
+  if (appMode==='guest' || isClosedDate(currentDate)) gsb.style.display='none';
+
   const dk_now=dateKey(currentDate);
   const chefRemoved=chefDayOverrides[dk_now]>0;
   const rcb=document.createElement('button');
@@ -3436,6 +3442,7 @@ function renderWeekStrip() {
 
   stripWrap.appendChild(strip);
   stripWrap.appendChild(rcb);
+  stripWrap.appendChild(gsb);
   stripWrap.appendChild(pb);
   container.innerHTML='';
   container.appendChild(stripWrap);
@@ -3560,6 +3567,77 @@ body{font-family:'DM Mono','Courier New',monospace;font-size:12px;color:#111;bac
 
   const win=window.open('','_blank');
   if(win){win.document.write(html);win.document.close();win.focus();setTimeout(()=>win.print(),400);}
+}
+
+/* ── GRILL SHEET — one row per slot: date | time | # guests | grill
+   "/" separates grills, "+" separates parties sharing a grill.
+   Grills in a slot follow the 1→2→3→4 rotation from the previous slot. ── */
+function buildGrillSheetRows(dk, dateObj) {
+  const dow=dateObj.getDay();
+  const all=getAllResForDate(dk).filter(r=>r.slot);
+  const slotSet=new Set(generateTimeSlots(dow,dk).filter(s=>getChefsAtTime(dow,timeToMinutes(s),dk)>0));
+  all.forEach(r=>slotSet.add(r.slot));
+  const slots=[...slotSet].sort((a,b)=>timeToMinutes(a)-timeToMinutes(b));
+  const order=r=>String(r.bookedOn||r.updatedAt||'');
+  let lastGrill=0;
+  const rot=g=>((Number(g)-lastGrill-1)%4+4)%4;
+  return slots.map(slot=>{
+    const recs=all.filter(r=>r.slot===slot).sort((a,b)=>order(a).localeCompare(order(b)));
+    const units=[]; const byGrill={};
+    recs.forEach(r=>{
+      if (r.isDouble && r.grill2) {
+        units.push({ grills:[Number(r.grill),Number(r.grill2)], parties:[r.guests||0] });
+      } else {
+        const g=Number(r.grill)||0;
+        if (!byGrill[g]) { byGrill[g]={ grills:[g], parties:[] }; units.push(byGrill[g]); }
+        byGrill[g].parties.push(r.guests||0);
+      }
+    });
+    units.sort((a,b)=>rot(a.grills[0])-rot(b.grills[0]));
+    if (units.length) { const lu=units[units.length-1]; lastGrill=lu.grills[lu.grills.length-1]||lastGrill; }
+    return {
+      time: slot,
+      guests: units.map(u=>u.parties.join(' + ')).join(' / '),
+      grill: units.map(u=>u.grills.map(g=>g||'?').join(' + ')).join(' + '),
+      total: units.reduce((s,u)=>s+u.parties.reduce((a,b)=>a+Number(b||0),0),0)
+    };
+  });
+}
+
+function printGrillSheet() {
+  const dk=dateKey(currentDate);
+  const rows=buildGrillSheetRows(dk,currentDate);
+  const dShort=currentDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}).replace(/,/g,'');
+  const dLong=currentDate.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  const total=rows.reduce((s,r)=>s+r.total,0);
+  const tsv=['date\ttime\t# guests\tgrill']
+    .concat(rows.map((r,i)=>[i===0?dShort:'',r.time,r.guests,r.grill].join('\t'))).join('\n');
+  const body=rows.map((r,i)=>`<tr class="${r.guests?'':'empty'}"><td>${i===0?escHtml(dShort):''}</td><td class="t">${escHtml(r.time)}</td><td class="g">${escHtml(r.guests)}</td><td class="gr">${escHtml(r.grill)}</td></tr>`).join('');
+  const css=`*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Mono','Courier New',monospace;font-size:14px;color:#111;background:#fff;padding:24px 32px}
+.bar{display:flex;gap:8px;margin-bottom:14px}
+.bar button{font:inherit;font-size:13px;padding:6px 14px;border:1px solid #999;border-radius:6px;background:#f4f4f4;cursor:pointer}
+.pt{font-family:Georgia,serif;font-size:18px;font-weight:700;margin-bottom:4px}
+.sub{font-size:12px;color:#666;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;max-width:640px}
+th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#555;border-bottom:2px solid #111;padding:5px 8px}
+td{padding:6px 8px;border-bottom:1px solid #e2e2e2;white-space:nowrap}
+td.t{font-weight:700}td.g{font-weight:700;font-size:15px}td.gr{color:#333}
+tr.empty td.t{color:#aaa;font-weight:400}
+tr:nth-child(even) td{background:#f8f8f8}
+@media print{.bar{display:none}body{padding:0}@page{size:letter portrait;margin:12mm}}`;
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Grill Sheet — ${escHtml(dLong)}</title><style>${css}</style></head><body>
+<div class="bar"><button id="cp">Copy for Sheets</button><button onclick="window.print()">Print</button></div>
+<div class="pt">${escHtml(dLong)}</div>
+<div class="sub">${total} hibachi guests · "/" = different grills, "+" = parties sharing a grill</div>
+<table><thead><tr><th>date</th><th>time</th><th># guests</th><th>grill</th></tr></thead><tbody>${body}</tbody></table>
+<textarea id="tsv" style="position:absolute;left:-9999px">${escHtml(tsv)}</textarea>
+<script>document.getElementById('cp').onclick=function(){var t=document.getElementById('tsv');var b=this;
+function ok(){b.textContent='Copied ✓';setTimeout(function(){b.textContent='Copy for Sheets'},1500)}
+if(navigator.clipboard){navigator.clipboard.writeText(t.value).then(ok,function(){t.select();document.execCommand('copy');ok()})}else{t.select();document.execCommand('copy');ok()}};<\/script>
+</body></html>`;
+  const win=window.open('','_blank');
+  if(win){win.document.write(html);win.document.close();win.focus();}
 }
 
 function renderHibachi() {
@@ -7403,6 +7481,7 @@ window._preloadAllReservations = preloadAllReservations;
     $('iosMoreBody').innerHTML =
       (shut ? '' : `<div class="i-sechead">For ${dstr}</div><div class="i-list">`
       + item('print','Print daily sheet','Same sheet as the classic view')
+      + item('grillSheet','Grill sheet','Time, guests and grill per slot')
       + item(chefOff?'restoreChef':'removeChef', chefOff?'Restore chef for this day':'Remove a chef for this day', chefOff?'A chef is currently removed':'Password required')
       + `</div>`) + `<div class="i-list">`
       + item('history','History','Opens the classic history screen')
@@ -7413,6 +7492,7 @@ window._preloadAllReservations = preloadAllReservations;
   }
   function moreAction(act){
     if (act==='print') return printDailySheet();
+    if (act==='grillSheet') return printGrillSheet();
     if (act==='removeChef') return promptRemoveChef();
     if (act==='restoreChef') return restoreChefForDay();
     if (act==='history') return classic('history');
