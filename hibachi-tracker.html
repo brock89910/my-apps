@@ -3206,17 +3206,30 @@ function getGrillOpenOrderToday(dateStr, slotMinsLimit, excludeId) {
     .map(([g]) => Number(g));
 }
 
+/* Last grill used before slotMins, walking the day slot by slot in 1→2→3→4→1 order. */
+function lastGrillBefore(dateStr, slotMins, excludeId) {
+  const all = getAllResForDate(dateStr).filter(r=>r.slot && (!excludeId||r.id!==excludeId) && timeToMinutes(r.slot) < slotMins);
+  const times = [...new Set(all.map(r=>timeToMinutes(r.slot)))].sort((a,b)=>a-b);
+  let last = 0;
+  for (const t of times) {
+    const gs = [...new Set(all.filter(r=>timeToMinutes(r.slot)===t).flatMap(r=>grillsUsedByRes(r).map(Number)))];
+    gs.sort((a,b)=>((a-last-1)%4+4)%4 - ((b-last-1)%4+4)%4);
+    if (gs.length) last = gs[gs.length-1];
+  }
+  return last;
+}
+
 function nextGrillRotationOrder(dateStr, slotMins, excludeId) {
-  const opened = getGrillOpenOrderToday(dateStr, slotMins, excludeId);
-  const lastOpened = opened.length ? opened[opened.length - 1] : 0;
+  const last = lastGrillBefore(dateStr, slotMins, excludeId);
   const order = [];
-  for (let i = 1; i <= 4; i++) order.push(((lastOpened + i - 1) % 4) + 1);
+  for (let i = 1; i <= 4; i++) order.push(((last + i - 1) % 4) + 1);
   return order;
 }
 
 function nextGrillPairOrder(dateStr, slotMins, excludeId) {
   const rotation = nextGrillRotationOrder(dateStr, slotMins, excludeId);
-  const startsWithLowPair = rotation[0] === 1 || rotation[0] === 2;
+  // Next physical pair at or after the next grill in the loop: next 1 → 1+2, 2/3 → 3+4, 4 → 1+2
+  const startsWithLowPair = rotation[0] === 1 || rotation[0] === 4;
   return startsWithLowPair ? [[1,2],[3,4]] : [[3,4],[1,2]];
 }
 
@@ -3581,7 +3594,7 @@ function buildGrillSheetRows(dk, dateObj) {
   const order=r=>String(r.bookedOn||r.updatedAt||'');
   let lastGrill=0;
   const rot=g=>((Number(g)-lastGrill-1)%4+4)%4;
-  return slots.map(slot=>{
+  const built=slots.map(slot=>{
     const recs=all.filter(r=>r.slot===slot).sort((a,b)=>order(a).localeCompare(order(b)));
     const units=[]; const byGrill={};
     recs.forEach(r=>{
@@ -3594,14 +3607,34 @@ function buildGrillSheetRows(dk, dateObj) {
       }
     });
     units.sort((a,b)=>rot(a.grills[0])-rot(b.grills[0]));
-    if (units.length) { const lu=units[units.length-1]; lastGrill=lu.grills[lu.grills.length-1]||lastGrill; }
+    // Re-number in the 1→2→3→4 loop: one grill per group-of-parties, a double takes the next pair (1+2 or 3+4)
+    units.forEach(u=>{
+      const next=lastGrill%4+1;
+      if (u.grills.length>1) { u.grills=(next===1||next===4)?[1,2]:[3,4]; }
+      else { u.grills=[next]; }
+      lastGrill=u.grills[u.grills.length-1];
+    });
     return {
-      time: slot,
+      time: slot, units,
       guests: units.map(u=>u.parties.join(' + ')).join(' / '),
       grill: units.map(u=>u.grills.map(g=>g||'?').join(' + ')).join(' + '),
       total: units.reduce((s,u)=>s+u.parties.reduce((a,b)=>a+Number(b||0),0),0)
     };
   });
+  // Time to finish: gap until any of the unit's grills is next used ("/"-separated per unit, blank = free till close)
+  const fmtGap=m=>{ const h=Math.floor(m/60), mm=m%60; return (h?h+'h':'')+(mm?String(mm).padStart(h?2:1,'0')+(h?'':'m'):''); };
+  built.forEach((row,i)=>{
+    const t0=timeToMinutes(row.time);
+    const gaps=row.units.map(u=>{
+      for (let j=i+1;j<built.length;j++) {
+        if (built[j].units.some(v=>v.grills.some(g=>u.grills.includes(g)))) return timeToMinutes(built[j].time)-t0;
+      }
+      return null;
+    });
+    row.gaps=gaps;
+    row.finish=gaps.some(g=>g!==null)?gaps.map(g=>g===null?'\u2014':fmtGap(g)).join(' / '):'';
+  });
+  return built;
 }
 
 function printGrillSheet() {
@@ -3610,9 +3643,9 @@ function printGrillSheet() {
   const dShort=currentDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}).replace(/,/g,'');
   const dLong=currentDate.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   const total=rows.reduce((s,r)=>s+r.total,0);
-  const tsv=['date\ttime\t# guests\tgrill']
-    .concat(rows.map((r,i)=>[i===0?dShort:'',r.time,r.guests,r.grill].join('\t'))).join('\n');
-  const body=rows.map((r,i)=>`<tr class="${r.guests?'':'empty'}"><td>${i===0?escHtml(dShort):''}</td><td class="t">${escHtml(r.time)}</td><td class="g">${escHtml(r.guests)}</td><td class="gr">${escHtml(r.grill)}</td></tr>`).join('');
+  const tsv=['date\ttime\t# guests\tgrill\ttime to finish']
+    .concat(rows.map((r,i)=>[i===0?dShort:'',r.time,r.guests,r.grill,r.finish].join('\t'))).join('\n');
+  const body=rows.map((r,i)=>`<tr class="${r.guests?'':'empty'}"><td>${i===0?escHtml(dShort):''}</td><td class="t">${escHtml(r.time)}</td><td class="g">${escHtml(r.guests)}</td><td class="gr">${escHtml(r.grill)}</td><td class="f">${escHtml(r.finish)}</td></tr>`).join('');
   const css=`*{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'DM Mono','Courier New',monospace;font-size:14px;color:#111;background:#fff;padding:24px 32px}
 .bar{display:flex;gap:8px;margin-bottom:14px}
@@ -3622,15 +3655,15 @@ body{font-family:'DM Mono','Courier New',monospace;font-size:14px;color:#111;bac
 table{border-collapse:collapse;width:100%;max-width:640px}
 th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#555;border-bottom:2px solid #111;padding:5px 8px}
 td{padding:6px 8px;border-bottom:1px solid #e2e2e2;white-space:nowrap}
-td.t{font-weight:700}td.g{font-weight:700;font-size:15px}td.gr{color:#333}
+td.t{font-weight:700}td.g{font-weight:700;font-size:15px}td.gr{color:#333}td.f{font-weight:700}
 tr.empty td.t{color:#aaa;font-weight:400}
 tr:nth-child(even) td{background:#f8f8f8}
 @media print{.bar{display:none}body{padding:0}@page{size:letter portrait;margin:12mm}}`;
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Grill Sheet — ${escHtml(dLong)}</title><style>${css}</style></head><body>
 <div class="bar"><button id="cp">Copy for Sheets</button><button onclick="window.print()">Print</button></div>
 <div class="pt">${escHtml(dLong)}</div>
-<div class="sub">${total} hibachi guests · "/" = different grills, "+" = parties sharing a grill</div>
-<table><thead><tr><th>date</th><th>time</th><th># guests</th><th>grill</th></tr></thead><tbody>${body}</tbody></table>
+<div class="sub">${total} hibachi guests · "/" = different grills, "+" = parties sharing a grill \u00b7 time to finish = until that grill is used next (\u2014 = free till close)</div>
+<table><thead><tr><th>date</th><th>time</th><th># guests</th><th>grill</th><th>time to finish</th></tr></thead><tbody>${body}</tbody></table>
 <textarea id="tsv" style="position:absolute;left:-9999px">${escHtml(tsv)}</textarea>
 <script>document.getElementById('cp').onclick=function(){var t=document.getElementById('tsv');var b=this;
 function ok(){b.textContent='Copied ✓';setTimeout(function(){b.textContent='Copy for Sheets'},1500)}
