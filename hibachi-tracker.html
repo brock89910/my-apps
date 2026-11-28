@@ -826,6 +826,12 @@ body::before {
 .res-row.is-large-group .res-row-meta { color: #c7d7ff !important; }
 .res-row.is-large-group .res-row-badge { background: rgba(255,255,255,0.15); color: #ffffff; border-color: rgba(255,255,255,0.3); }
 .res-row.is-override.is-large-group { border-left-color: #e04040; background: #1e3a8a; }
+/* Suspicious card number (repeating digits / 1234) — overrides large-group blue */
+.res-row.is-card-suspect, .res-row.is-card-suspect.is-large-group { border-left: 4px solid #ff8a00; border-color: #ff8a00; background: #c2410c; }
+.res-row.is-card-suspect .res-row-name { color: #ffffff !important; font-weight: 800; }
+.res-row.is-card-suspect .res-row-meta { color: #ffe2c7 !important; }
+.res-row.is-card-suspect .res-row-badge { background: rgba(255,255,255,0.18); color: #ffffff; border-color: rgba(255,255,255,0.35); }
+.card-suspect-badge { font-size:0.56rem; font-weight:800; color:#fff; background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.5); padding:1px 5px; border-radius:2px; letter-spacing:0.04em; }
 
 /* ── FULL SLOT — name cell ── */
 .slot-full .res-row-name {
@@ -1462,6 +1468,12 @@ body.ios-mode.ios-classic #iosBackPill { display:none !important; }
 .i-row.big .i-party, .i-row.big .i-party.dbl { background:rgba(255,255,255,.18); color:#fff; }
 .i-row.big .i-conf:not(.done) { border-color:rgba(255,255,255,.55) !important; color:rgba(255,255,255,.55) !important; }
 .i-row.big.ovr { box-shadow:inset 4px 0 0 #e04040; }
+/* Suspicious card number — orange, wins over large-group blue */
+.i-row.sus, .i-row.big.sus { background:#c2410c; color:#fff; }
+.i-row.sus .t2, .i-row.sus .t3 { color:#ffe2c7 !important; }
+.i-row.sus .i-party, .i-row.sus .i-party.dbl { background:rgba(255,255,255,.2); color:#fff; }
+.i-row.sus .i-conf:not(.done) { border-color:rgba(255,255,255,.6) !important; color:rgba(255,255,255,.6) !important; }
+.i-tag.sus { background:rgba(0,0,0,.28); color:#fff; border:1px solid rgba(255,255,255,.55); }
 .i-row.big + .i-row::before, .i-row + .i-row.big::before { background:rgba(255,255,255,.18); }
 
 /* ── rows: note line ── */
@@ -2164,7 +2176,6 @@ const COOK_BLOCK_MINUTES         = 60;
 const SEAT_BLOCK_MINUTES         = 90;
 const SEAT_WARN_MINUTES          = 120;
 const CARD_REQUIRED_MIN          = 4;
-const CARD_SAMEDAY_MAX_NO_CARD   = 5;
 
 let unlockedCardIds = new Set();
 
@@ -2211,16 +2222,25 @@ async function unlockCardDetails(editId) {
     </div></div>`;
 }
 
-/* ── HOLDS & CARD WIPE ── */
-
-
-
-
+/* ── CARD RULES ── */
+// Groups of CARD_REQUIRED_MIN (4) or more ALWAYS need a card — no same-day
+// exemption, no hold, no manager skip.
 function cardRequired(guests, bookingDateKey) {
-  const isToday = bookingDateKey === dateKey(new Date());
-  if (isToday && guests <= CARD_SAMEDAY_MAX_NO_CARD) return false;
   return guests >= CARD_REQUIRED_MIN;
 }
+
+// A card counts as "on file" if it's still in Firebase or was already sent to the vault.
+function hasCardOnFile(r) { return !!(r && (r.card || r.cardCaptured)); }
+
+// Flags card numbers that are likely fake: any digit repeated 4+ times in a
+// row (0000, 1111, 2222 …) or the sequence 1234 anywhere in the number.
+function isSuspiciousCard(card) {
+  const d = String(card||'').replace(/\D/g,'');
+  if (!d) return false;
+  return /(\d)\1{3,}/.test(d) || d.includes('1234');
+}
+// Stored at save time (cardSuspect) because the card itself is wiped once vaulted.
+function resCardSuspect(r) { return !!(r && (r.cardSuspect || isSuspiciousCard(r.card))); }
 
 function getSingleGrillCap(existingGroupCount) {
   if (existingGroupCount === 0) return SINGLE_GRILL_CAP[1];
@@ -3841,12 +3861,14 @@ function renderTimeSlots() {
           if (isLargeGroup) row.classList.add('is-large-group');
           if (isConfirmed) row.classList.add('is-confirmed');
           if (r.isDraft) row.classList.add('is-draft-row');
+          const isCardSuspect=resCardSuspect(r);
+          if (isCardSuspect) { row.classList.add('is-card-suspect'); row.title='Card number looks fake (repeating digits or 1234) — verify with guest'; }
           row.innerHTML='<button class="confirm-btn'+(isConfirmed?' confirmed':'')+'" title="'+(isConfirmed?'Confirmed by '+escHtml(r.confirmedBy||'?'):'Confirm reservation')+'" onclick="event.stopPropagation();openConfirmModal(\''+key+'\',\''+r.id+'\')">'+(isConfirmed?'✓':'○')+'</button>'
             +'<div class="res-row-name"><span style="color:'+(isLargeGroup?'inherit':'var(--gold)')+';font-weight:700;margin-right:6px">'+(r.guests||'')+'p</span><span>'+escHtml(displayName)+'</span>'
             +(r.isDouble?' <span style="font-size:0.58rem;color:var(--amber)">×2</span>':'')
             +(isLargeGroup?' <span class="large-group-badge">⚡</span>':'')
             // override/changed badges hidden from staff view
-            +(r.holdUntil?' <span style="font-size:0.56rem;color:var(--amber);font-weight:600;background:rgba(196,158,84,0.12);border:1px solid rgba(200,150,42,0.3);padding:1px 5px;border-radius:2px">HOLD</span>':'')
+            +(isCardSuspect?' <span class="card-suspect-badge">⚠ CHECK CARD</span>':'')
             +(r.isDraft?' <span class="draft-badge">● SAVING…</span>':'')
             +(r.cardCaptured?' <span title="Card on file" style="font-size:0.6rem;color:var(--green);opacity:0.8">💳</span>':'')
             +(r.noteType==='allergy'?' <span class="note-badge allergy" title="'+escHtml(r.noteText||r.notes||'')+'">ALLERGY</span>':'')
@@ -4014,18 +4036,8 @@ function _openHibachiModalInner(slot, editId) {
         +'<div class="form-row" style="margin:0"><label class="form-label">Expiry</label>'
         +'<input class="form-input" id="fExpiry" type="text" maxlength="5" placeholder="MM/YY" value="'+escHtml(existing?existing.expiry||'':'')+'" oninput="fmtExpiry(this)"></div>'
         +'</div></div>';
-    } else if (existing && existing.holdUntil && !existing.card) {
-      // Hold reservation with no card — show card fields directly, no password needed
-      cardSectionHtml='<div id="cardSection" style="margin-bottom:12px">'
-        +'<div style="background:rgba(200,150,42,0.06);border:1px solid rgba(200,150,42,0.3);border-radius:var(--r);padding:10px 13px;margin-bottom:9px;font-family:var(--mono);font-size:0.65rem;color:var(--amber);line-height:1.5">&#9203; Hold — no card on file. Enter card details below to confirm this reservation.</div>'
-        +'<div class="card-row" style="margin:0">'
-        +'<div class="form-row" style="margin:0"><label class="form-label">Card Number</label>'
-        +'<input class="form-input" id="fCard" type="text" maxlength="19" placeholder="•••• •••• •••• ••••" value="" oninput="fmtCard(this)"></div>'
-        +'<div class="form-row" style="margin:0"><label class="form-label">Expiry</label>'
-        +'<input class="form-input" id="fExpiry" type="text" maxlength="5" placeholder="MM/YY" value="" oninput="fmtExpiry(this)"></div>'
-        +'</div></div>';
     } else {
-      const cardStatus=(existing&&existing.card)?'Card on file':'No card on file';
+      const cardStatus=hasCardOnFile(existing)?(resCardSuspect(existing)?'⚠ Card on file — looks fake, verify':'Card on file'):'No card on file';
       cardSectionHtml='<div id="cardSection" style="margin-bottom:12px"><label class="form-label">Card Details</label>'
         +'<div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:9px">'
         +'<div style="display:flex;align-items:center;gap:9px">'
@@ -4041,13 +4053,6 @@ function _openHibachiModalInner(slot, editId) {
         +'</div></div>';
     }
   }
-
-  const isHoldRes = (existing && existing.holdUntil && !existing.card);
-  const holdBanner = isHoldRes
-    ? '<div style="margin-top:9px;padding:9px 12px;background:rgba(200,150,42,0.08);border:1px solid rgba(200,150,42,0.35);border-radius:var(--r);font-family:var(--mono);font-size:0.7rem;color:var(--amber)">&#9203; HOLD &mdash; expires <strong>'+existing.holdUntil+'</strong>. Card fields are unlocked above &mdash; fill in card details and save to confirm this reservation.</div>'
-    : (existing && existing.holdUntil)
-    ? '<div style="margin-top:9px;padding:9px 12px;background:rgba(109,184,126,0.07);border:1px solid rgba(109,184,126,0.35);border-radius:var(--r);font-family:var(--mono);font-size:0.7rem;color:var(--green)">&#10003; HOLD &mdash; card on file. Save to confirm.</div>'
-    : '';
 
   const deleteBtn=editId?'<button class="btn-danger" onclick="confirmDelete(\''+key+'\',\''+editId+'\')">✕ Delete Reservation</button>':'';
   const saveLbl=editId?'✓ Update Reservation':'✓ Confirm Reservation';
@@ -4083,7 +4088,7 @@ function _openHibachiModalInner(slot, editId) {
     +'<div id="noteWordErr" style="font-family:var(--mono);font-size:0.6rem;color:#c04040;margin-top:3px;display:none">Max 10 words</div></div>'
     +'<div id="formErr"></div>'
     +'<button class="btn-gold" onclick="saveHibachi(\''+key+'\',\''+(editId||'')+'\')">'+saveLbl+'</button>'
-    +holdBanner+deleteBtn;
+    +deleteBtn;
 
   if (existing) {
     const slotM=timeToMinutes(existing.slot);
@@ -4208,7 +4213,7 @@ function openEditChooser(slot, editId, flashMsg) {
   const ts = document.getElementById('transferSection');
   if (ts) ts.style.display = 'none';
 
-  const cardStatus = r.card ? 'Card on file' : (r.holdUntil ? 'Hold — no card yet' : 'No card on file');
+  const cardStatus = hasCardOnFile(r) ? (resCardSuspect(r) ? '⚠ Card on file — looks fake, verify' : 'Card on file') : 'No card on file';
   const noteVal = r.noteText ? (r.noteType ? noteTypeLabel(r.noteType)+' — ' : '') + r.noteText : 'None';
 
   const opt = (icon,fieldKey,label,value) =>
@@ -4289,16 +4294,16 @@ function openEditField(field) {
       + '<input class="form-input" id="efPhone" type="tel" maxlength="14" value="'+escHtml(r.phone||'')+'" oninput="fmtPhone(this)"></div>'
       + errDiv + saveBtn();
   } else if (field==='card') {
-    const statusLine = r.card ? '🔒 Card on file — existing details are hidden for privacy.' : (r.holdUntil ? '⏳ Hold — no card on file yet.' : 'No card on file.');
+    const statusLine = hasCardOnFile(r) ? ('🔒 Card on file — existing details are hidden for privacy.'+(resCardSuspect(r)?' ⚠ The number on file looks fake — get a real card.':'')) : 'No card on file.';
     body.innerHTML = _editFieldHeader('Card Details')
       + '<div style="font-family:var(--mono);font-size:0.7rem;color:var(--text2);margin-bottom:12px">'+statusLine+'</div>'
       + '<div class="card-row">'
-      + '<div class="form-row" style="margin:0"><label class="form-label">'+(r.card?'Replace Card Number':'Card Number')+'</label>'
+      + '<div class="form-row" style="margin:0"><label class="form-label">'+(hasCardOnFile(r)?'Replace Card Number':'Card Number')+'</label>'
       + '<input class="form-input" id="efCard" type="text" maxlength="19" placeholder="•••• •••• •••• ••••" oninput="fmtCard(this)"></div>'
       + '<div class="form-row" style="margin:0"><label class="form-label">Expiry</label>'
       + '<input class="form-input" id="efExpiry" type="text" maxlength="5" placeholder="MM/YY" oninput="fmtExpiry(this)"></div></div>'
       + '<div style="font-family:var(--mono);font-size:0.6rem;color:var(--text3);margin:8px 0 12px">Leave blank to keep the existing card on file.</div>'
-      + errDiv + saveBtn(r.card?'Update Card':'Add Card');
+      + errDiv + saveBtn(hasCardOnFile(r)?'Update Card':'Add Card');
   } else if (field==='note') {
     const types=['','allergy','restriction','chef','table','other'];
     body.innerHTML = _editFieldHeader('Note')
@@ -4363,14 +4368,14 @@ async function saveEditField(field) {
         const cap=getSingleGrillCap(groups.length);
         if (existingGuests+guests>cap) return _editErr('Station full: '+existingGuests+'+'+guests+' exceeds max '+cap+'.');
       }
+      if (cardRequired(guests,key) && !hasCardOnFile(r)) return _editErr('Groups of '+CARD_REQUIRED_MIN+' or more need a card. Add the card first (Card Details), then change the party size.');
       if (assign.tightTiming && !_efTightConfirmed) return _showTightWarning('guests');
       const oldGuests=r.guests;
       const data={guests,grill:assign.grill,grill2:assign.grill2||null,isDouble:assign.isDouble||false,updatedAt:Date.now()};
       await setResFields(key,editId,data);
       await logAudit('edit',(r.name||'Guest')+' · party size '+oldGuests+'p → '+guests+'p',initials);
       Object.assign(r,data);
-      const note=(cardRequired(guests,key)&&!r.card)?' Card may now be required — use Card Details to add one.':'';
-      openEditChooser(r.slot,editId,'Party size updated to '+guests+' guests.'+note);
+      openEditChooser(r.slot,editId,'Party size updated to '+guests+' guests.');
 
     } else if (field==='slot') {
       const newSlot=document.getElementById('efSlot').value;
@@ -4448,14 +4453,14 @@ async function saveEditField(field) {
       const digits=cardRaw.replace(/\s/g,'');
       if (digits.length<12) return _editErr('Card number looks too short.');
       if (!/^\d{2}\/\d{2}$/.test(expiry)) return _editErr('Expiry must be in MM/YY format.');
-      const wasHold=!!(r.holdUntil && !r.card);
-      const data={card:cardRaw,expiry,holdUntil:null,updatedAt:Date.now()};
+      const suspect=isSuspiciousCard(cardRaw);
+      const data={card:cardRaw,expiry,cardSuspect:suspect,updatedAt:Date.now()};
       await setResFields(key,editId,data);
-      await logAudit('edit', wasHold ? 'HOLD CONFIRMED — '+(r.name||'Guest')+' · '+r.guests+'p · '+displayTime(r.slot) : (r.name||'Guest')+' · card added/updated', initials);
+      await logAudit('edit', (r.name||'Guest')+' · card added/updated'+(suspect?' · ⚠ SUSPICIOUS CARD #':''), initials);
       const merged=Object.assign({},r,data);
       Object.assign(r,data);
       postToVault(key,editId,merged);
-      openEditChooser(r.slot,editId, wasHold ? 'Hold confirmed with card on file.' : 'Card updated.');
+      openEditChooser(r.slot,editId, suspect ? 'Card saved — ⚠ number looks fake (repeating digits / 1234). Verify with guest.' : 'Card updated.');
 
     } else if (field==='note') {
       const noteType=document.getElementById('efNoteType').value;
@@ -4972,8 +4977,7 @@ function _srStep4() {
     +'<div style="display:flex;gap:8px">'
     +'<button class="btn-outline" style="flex:0 0 80px;padding:12px" onclick="_srStep3()">← Back</button>'
     + _srContinueBtn('Continue','srNext4')
-    +'</div>'
-    +'<button onclick="srSkipCard()" style="width:100%;margin-top:8px;padding:10px;background:transparent;border:1px solid var(--border);border-radius:var(--r);font-family:var(--mono);font-size:0.67rem;color:var(--text3);cursor:pointer">Place hold instead (no card now)</button>';
+    +'</div>';
   showModal();
   setTimeout(()=>document.getElementById('srCard')?.focus(),80);
 }
@@ -4983,11 +4987,6 @@ function srNext4() {
   if (!c||c.replace(/\s/g,'').length<12) return _srErr('Enter a valid card number (at least 12 digits).');
   _sr.card=c;
   _srStep5();
-}
-
-function srSkipCard() {
-  _sr.card=''; _sr.expiry=''; _sr.isHold=true;
-  _srStep6();
 }
 
 /* ── STEP 5: Expiry ── */
@@ -5032,7 +5031,7 @@ function _srStep6() {
     +'<div><span style="color:var(--gold);font-weight:700">'+_sr.guests+'p</span>'
     +' · <span style="color:var(--text)">'+escHtml(_sr.name)+'</span></div>'
     +'<div>'+escHtml(_sr.phone)
-    +(_sr.card?' · <span style="color:var(--green)">Card ✓</span>':_sr.needCard?' · <span style="color:var(--amber)">Hold</span>':'')
+    +(_sr.card?(isSuspiciousCard(_sr.card)?' · <span style="color:#ff8a00;font-weight:700">Card ⚠ looks fake</span>':' · <span style="color:var(--green)">Card ✓</span>'):'')
     +'</div>'
     +'</div>'
     +'<div class="form-row"><label class="form-label" style="font-size:0.85rem;margin-bottom:8px">Your initials</label>'
@@ -5044,7 +5043,7 @@ function _srStep6() {
     +'<div id="srErr" style="display:none;font-family:var(--mono);font-size:0.67rem;color:#c04040;margin-bottom:8px"></div>'
     +'<div style="display:flex;gap:8px">'
     +'<button class="btn-outline" style="flex:0 0 80px;padding:12px" onclick="'
-    +(_sr.needCard&&!_sr.isHold?'_srStep5':'_srStep3')+'()">← Back</button>'
+    +(_sr.needCard?'_srStep5':'_srStep3')+'()">← Back</button>'
     + _srContinueBtn('Continue','srNext6')
     +'</div>';
   showModal();
@@ -5152,11 +5151,10 @@ async function _srSaveImpl() {
   };
   if (_sr.isOverride) { data.overrideBooked=true; data.managerOverride=true; data.overrideType='too-many'; }
 
-  if (_sr.card) { data.card=_sr.card; data.expiry=_sr.expiry; }
-  else if (_sr.isHold) {
-    const holdUntilDate=new Date(); holdUntilDate.setDate(holdUntilDate.getDate()+1);
-    data.holdUntil=dateKey(holdUntilDate);
+  if (_sr.needCard && (!_sr.card || _sr.card.replace(/\s/g,'').length<12 || !_sr.expiry || _sr.expiry.length<5)) {
+    return _srErr('Groups of '+CARD_REQUIRED_MIN+' or more need a card number and expiry. Go back and enter the card.');
   }
+  if (_sr.card) { data.card=_sr.card; data.expiry=_sr.expiry; data.cardSuspect=isSuspiciousCard(_sr.card); }
 
   if (!window._db||!window._ref) return _srErr('Firebase not ready. Please wait and try again.');
 
@@ -5239,47 +5237,6 @@ function checkLargeGroupPwd() {
   const existing=document.getElementById('fLargeGroupPwd');
   if (guests>=LARGE_GROUP_PASSWORD_MIN&&!existing) showLargeGroupPwdField();
   else if (guests<LARGE_GROUP_PASSWORD_MIN&&existing) existing.parentNode.remove();
-}
-
-function showHoldWarning(dk,editId) {
-  if (document.getElementById('holdWarningBlock')) return;
-  const err=document.getElementById('formErr'); err.innerHTML='';
-  const div=document.createElement('div'); div.id='holdWarningBlock';
-  div.innerHTML='<div style="background:rgba(200,150,42,0.08);border:1px solid rgba(200,150,42,0.35);border-radius:var(--r);padding:13px;margin-bottom:11px">'
-    +'<div style="font-family:var(--serif);font-size:1rem;font-weight:600;color:var(--gold);margin-bottom:7px">Card Info Missing</div>'
-    +'<div style="font-family:var(--mono);font-size:0.67rem;color:var(--text2);line-height:1.6;margin-bottom:11px">Card details required. Choose an option:</div>'
-    +'<div style="display:flex;flex-direction:column;gap:9px">'
-    +'<button onclick="document.getElementById(\'holdWarningBlock\').remove();document.getElementById(\'cardSection\').style.display=\'\';document.getElementById(\'fCard\')?.focus()" style="padding:8px 14px;background:var(--gold3);border:1px solid var(--border);border-radius:var(--r);font-family:var(--mono);font-size:0.72rem;font-weight:500;color:var(--gold);cursor:pointer;text-align:left">Enter Card Info (recommended)</button>'
-    +'<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">'
-    +'<select id="fHoldDays" class="form-select" style="flex:0 0 100px;padding:7px 9px"><option value="1">Hold 1 day</option><option value="2">Hold 2 days</option></select>'
-    +'<button onclick="saveHibachi(\''+dk+'\',\''+(editId||'')+'\')" style="flex:1;padding:8px 14px;background:rgba(196,158,84,0.06);border:1px solid rgba(200,150,42,0.3);border-radius:var(--r);font-family:var(--mono);font-size:0.72rem;font-weight:500;color:var(--amber);cursor:pointer;white-space:nowrap">Place Hold (auto-expire)</button>'
-    +'</div>'
-    +'<div style="border-top:1px solid var(--border2);padding-top:9px">'
-    +'<div style="font-family:var(--mono);font-size:0.62rem;color:var(--text3);margin-bottom:5px">Manager override — skip card requirement:</div>'
-    +'<div style="display:flex;gap:7px;align-items:center">'
-    +'<input type="password" id="noCardOverridePwd" placeholder="Manager password" style="flex:1;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);font-family:var(--sans);font-size:0.85rem;color:var(--text);outline:none" onkeydown="if(event.key===\'Enter\'){event.preventDefault();applyNoCardOverride(\''+dk+'\',\''+(editId||'')+'\');}">'
-    +'<button onclick="applyNoCardOverride(\''+dk+'\',\''+(editId||'')+'\')" style="padding:7px 12px;background:rgba(192,64,64,0.08);border:1px solid rgba(192,64,64,0.3);border-radius:var(--r);font-family:var(--mono);font-size:0.72rem;font-weight:500;color:#c04040;cursor:pointer;white-space:nowrap">Override</button>'
-    +'</div><div id="noCardOverrideErr" style="display:none;font-family:var(--mono);font-size:0.65rem;color:#c04040;margin-top:5px"></div>'
-    +'</div></div></div>';
-  err.parentNode.insertBefore(div,err);
-  div.scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-
-async function applyNoCardOverride(dk,editId) {
-  if (!isManager()) {
-    const pwd=document.getElementById('noCardOverridePwd')?.value||'';
-    const ok=await checkPassword(pwd,PWD_HASH_LARGE);
-    if (!ok) {
-      const errEl=document.getElementById('noCardOverrideErr');
-      if(errEl){errEl.textContent='✕ Incorrect password';errEl.style.display='block';}
-      return;
-    }
-  }
-  document.getElementById('holdWarningBlock')?.remove();
-  const marker=document.createElement('input');
-  marker.type='hidden'; marker.id='noCardOverrideGranted'; marker.value='1';
-  document.getElementById('formErr').parentNode.appendChild(marker);
-  const btn=document.querySelector('.btn-gold'); if(btn) btn.click();
 }
 
 function confirmTightTiming(dk,editId) {
@@ -5445,32 +5402,11 @@ async function _saveHibachiImpl(dk,editId) {
 
   if (cardRequired(guests,dk)) {
     const cardMissing=!card||card.replace(/\s/g,'').length<12||!expiry||expiry.length<5;
-    const overrideGranted=!!document.getElementById('noCardOverrideGranted');
-    if (cardMissing&&!overrideGranted) {
-      if (editId) {
-        const oldR=(reservations[dk]||{})[editId];
-        const cardOnFile=!!(oldR&&oldR.card);
-        // If card is blank on edit and there's already a card on file, silently keep the existing card — no prompt needed
-        if (cardOnFile) { /* existing card will be preserved in saveHibachi via oldR.card fallback */ }
-        else if (!cardOnFile) { const hd=parseInt(document.getElementById('fHoldDays')?.value||'0'); if (!hd) { showHoldWarning(dk,editId); return; } }
-      } else {
-        const holdDays=parseInt(document.getElementById('fHoldDays')?.value||'0');
-        if (!holdDays) { showHoldWarning(dk,editId); return; }
-        const holdUntilDate=new Date(); holdUntilDate.setDate(holdUntilDate.getDate()+holdDays);
-        const holdUntil=dateKey(holdUntilDate);
-        const slotMins2=timeToMinutes(slot);
-        const chefs2=getChefsAtTime(currentDate.getDay(),slotMins2);
-        const assign2=autoAssignGrill(dk,slot,guests,chefs2,editId||undefined);
-        if (!assign2) return showErr('No grill availability for this slot.');
-        const fp2=phone.length===10?'('+phone.slice(0,3)+') '+phone.slice(3,6)+'-'+phone.slice(6):phone.slice(0,3)+'-'+phone.slice(3);
-        const holdData={name,guests,phone:fp2,initials,bookedOn,notes,slot,grill:assign2.grill,grill2:assign2.grill2||null,isDouble:assign2.isDouble||false,holdUntil,updatedAt:Date.now()};
-        try {
-          await window._push(window._ref(window._db,`reservations/${dk}`),holdData);
-          await logAudit('create','HOLD '+holdDays+'d — '+name+' · '+guests+'p · '+displayTime(slot)+' · '+(assign2.isDouble?'Grills '+assign2.grill+'+'+assign2.grill2:'Grill '+assign2.grill)+' · expires '+holdUntil,initials);
-          closeModal();
-        } catch(e) { showErr('Firebase error: '+e.message); }
-        return;
-      }
+    const keepExisting=editId && !card && hasCardOnFile((reservations[dk]||{})[editId]);
+    if (cardMissing && !keepExisting) {
+      const cs=document.getElementById('cardSection'); if (cs) cs.style.display='';
+      document.getElementById('fCard')?.focus();
+      return showErr('💳 Groups of '+CARD_REQUIRED_MIN+' or more must have a card number and expiry (MM/YY).');
     }
   }
 
@@ -5510,23 +5446,22 @@ async function _saveHibachiImpl(dk,editId) {
 
   const fmtPhoneVal=phone.length===10?'('+phone.slice(0,3)+') '+phone.slice(3,6)+'-'+phone.slice(6):phone.slice(0,3)+'-'+phone.slice(3);
   const data={name,guests,phone:fmtPhoneVal,initials,bookedOn,notes,noteType,noteText,slot,grill:assign.grill,grill2:assign.grill2||null,isDouble:assign.isDouble||false,updatedAt:Date.now()};
-  if (document.getElementById('noCardOverrideGranted')) { data.managerOverride=true; data.overrideType='no-card'; }
-  else if (document.getElementById('tightTimingConfirmed')||document.getElementById('cardOnFileVerified')) { data.managerOverride=true; }
+  if (document.getElementById('tightTimingConfirmed')||document.getElementById('cardOnFileVerified')) { data.managerOverride=true; }
   if (editId && !data.managerOverride) data.wasEdited=true;
-  if (card) { data.card=card; data.expiry=expiry; data.holdUntil=null; }
+  if (card) { data.card=card; data.expiry=expiry; data.cardSuspect=isSuspiciousCard(card); }
   else if (editId) {
     const oldR=(reservations[dk]||{})[editId];
     if (oldR?.card) { data.card=oldR.card; data.expiry=oldR.expiry||''; }
-    if (oldR?.holdUntil) data.holdUntil=oldR.holdUntil;
+    if (oldR?.cardCaptured) data.cardCaptured=true;
+    if (oldR?.cardSuspect) data.cardSuspect=true;
     if (oldR?.managerOverride&&!data.managerOverride) data.managerOverride=true;
   }
   const oldData=editId?(reservations[dk]||{})[editId]:null;
-  const wasHold=oldData?.holdUntil&&card;
   const grillStr=assign.isDouble?'Grills '+assign.grill+'+'+assign.grill2:'Grill '+assign.grill;
   try {
     if (editId) {
       await safeWrite(window._ref(window._db,`reservations/${dk}/${editId}`),data,'set');
-      await logAudit('edit',wasHold?'HOLD CONFIRMED — '+name+' · '+guests+'p · '+displayTime(slot)+' · '+grillStr:name+' · '+guests+'p · '+displayTime(slot)+' · '+grillStr+(oldData?' (was: '+oldData.name+', '+oldData.guests+'p)':''),initials);
+      await logAudit('edit',name+' · '+guests+'p · '+displayTime(slot)+' · '+grillStr+(oldData?' (was: '+oldData.name+', '+oldData.guests+'p)':''),initials);
       if (data.card) postToVault(dk, editId, data);
     } else {
       const pushRef = await safeWrite(window._ref(window._db,`reservations/${dk}`),data,'push');
@@ -5578,7 +5513,16 @@ async function _saveHibachiOverrideImpl(dk,editId) {
   const isDouble=guests>=DOUBLE_GRILL_MIN_GUESTS;
   const fp=phone.length===10?'('+phone.slice(0,3)+') '+phone.slice(3,6)+'-'+phone.slice(6):phone.slice(0,3)+'-'+phone.slice(3);
   const data={name,guests,phone:fp,initials,bookedOn,notes:noteText,noteType,noteText,slot,grill:g1,grill2:isDouble?g2:null,isDouble,overrideBooked:true,managerOverride:true,overrideType:'too-many',updatedAt:Date.now()};
-  if (card) { data.card=card; data.expiry=expiry; }
+  const oldOv=editId?(reservations[dk]||{})[editId]:null;
+  if (cardRequired(guests,dk) && !(card && card.replace(/\s/g,'').length>=12 && expiry.length>=5) && !hasCardOnFile(oldOv)) {
+    if(oeEl){oeEl.textContent='✕ Groups of '+CARD_REQUIRED_MIN+'+ must have a card number and expiry.';oeEl.style.display='block';} return;
+  }
+  if (card) { data.card=card; data.expiry=expiry; data.cardSuspect=isSuspiciousCard(card); }
+  else if (oldOv) {
+    if (oldOv.card) { data.card=oldOv.card; data.expiry=oldOv.expiry||''; }
+    if (oldOv.cardCaptured) data.cardCaptured=true;
+    if (oldOv.cardSuspect) data.cardSuspect=true;
+  }
   const grillStr=isDouble?'Grills '+g1+'+'+g2+' (OVERRIDE)':'Grill '+g1+' (OVERRIDE)';
   try {
     if (editId) {
@@ -6720,13 +6664,14 @@ window._preloadAllReservations = preloadAllReservations;
     const tags = [];
     if (r.isDraft) tags.push('<span class="i-tag draft">Booking…</span>');
     if (soon && !r.isDraft) tags.push('<span class="i-tag ok">Seat now</span>');
-    if (r.holdUntil) tags.push('<span class="i-tag warn">Hold</span>');
-    if (r.cardCaptured) tags.push('<span class="i-tag ok">Card</span>');
+    const sus = resCardSuspect(r);
+    if (sus) tags.push('<span class="i-tag sus">Check card</span>');
+    else if (r.cardCaptured) tags.push('<span class="i-tag ok">Card</span>');
     const name = getDisplayName(r.id, r.name, key);
     const sub = [r.phone, r.initials].filter(Boolean).map(esc).join('  ');
     const big = (r.guests||0) >= DOUBLE_GRILL_MIN_GUESTS, ovr = !!(r.managerOverride || r.overrideBooked);
     return `<div class="i-sw" data-sw="${esc(r.id)}"><button type="button" class="i-swdel" data-del="${esc(r.id)}" tabindex="-1">Delete</button>`
-      + `<div class="i-row${soon?' soon':''}${r.isDraft?' draft':''}${big?' big':''}${big&&ovr?' ovr':''}" role="button" tabindex="0" data-res="${esc(r.id)}" data-slot="${slot}">`
+      + `<div class="i-row${soon?' soon':''}${r.isDraft?' draft':''}${big?' big':''}${big&&ovr?' ovr':''}${sus?' sus':''}" role="button" tabindex="0" data-res="${esc(r.id)}" data-slot="${slot}">`
       + `<span class="i-party${dbl?' dbl':''}">${r.guests||''}</span>`
       + `<div class="main"><div class="t1">${esc(name)}</div><div class="t2">${sub||'&nbsp;'}</div>${noteLine(r)}</div>`
       + `<span class="i-tags">${tags.join('')}</span>`
@@ -6853,11 +6798,6 @@ window._preloadAllReservations = preloadAllReservations;
     { pwd:'efOverridePwd', box:()=>$('efOverridePwd')&&$('efOverridePwd').closest('.warn-banner'), err:'efOverrideErr', pair:'efOverridePair',
       title:()=>'No Automatic Room', msg:'Book anyway if a grill pair is physically free.', ok:'Book Anyway',
       submit:c=>{ const b=c.querySelector('button'); b&&b.click(); }, cancel:c=>c&&c.remove() },
-    // Card-hold block has other choices (add card / hold), so only its password row
-    // is swapped for a button that opens the alert.
-    { pwd:'noCardOverridePwd', row:true, box:()=>$('noCardOverridePwd')&&$('noCardOverridePwd').parentElement, err:'noCardOverrideErr',
-      title:()=>'Skip Card', msg:'Book without a card on file. Manager password required.', ok:'Skip Card',
-      submit:c=>{ const b=c.querySelector('button'); b&&b.click(); }, cancel:()=>{} },
   ];
   let AL = null;   // current alert state
   function scanOverrides(){
