@@ -1721,6 +1721,41 @@ body.ios-mode .tbl-opt.taken { background:#f2f2f7; color:#aeaeb2; border-color:#
 body.ios-mode .tbl-opt.taken small { color:#aeaeb2; }
 body.ios-mode .tbl-allfull { color:#d70015; background:rgba(215,0,21,.08); }
 body.ios-mode .tbl-msg { color:#d70015; }
+/* ── MANAGER APPROVAL — iOS pink glow ── */
+@keyframes pendRing { 0%,100%{ box-shadow:0 0 0 2px rgba(255,45,85,.95), 0 0 0 0 rgba(255,45,85,0); } 50%{ box-shadow:0 0 0 2px rgba(255,45,85,.95), 0 0 14px 4px rgba(255,45,85,.42); } }
+@keyframes pendInset { 0%,100%{ box-shadow:inset 0 0 0 2px rgba(255,45,85,.9), inset 0 0 0 0 rgba(255,45,85,0); } 50%{ box-shadow:inset 0 0 0 2px rgba(255,45,85,.9), inset 0 0 20px 0 rgba(255,45,85,.28); } }
+@keyframes pendText { 0%,100%{ text-shadow:0 0 0 rgba(255,45,85,0); } 50%{ text-shadow:0 0 18px rgba(255,45,85,.65); } }
+.date-center.pend-glow { border-radius:10px; background:rgba(255,45,85,.10); animation:pendRing 1.8s ease-in-out infinite; }
+.date-center.pend-glow .date-label { color:#ff2d55 !important; }
+#iosTitle.pend-glow { color:#ff2d55 !important; animation:pendText 1.8s ease-in-out infinite; }
+.cal-day-pend { animation:pendRing 1.8s ease-in-out infinite !important; position:relative; }
+.cal-day-pend::after { content:""; position:absolute; top:2px; right:3px; width:6px; height:6px; border-radius:50%; background:#ff2d55; }
+.i-day.pend { animation:pendRing 1.8s ease-in-out infinite !important; }
+.i-day.pend::after { content:""; position:absolute; top:5px; right:6px; width:8px; height:8px; border-radius:50%; background:#ff2d55; animation:iDot 1.2s ease-in-out infinite; }
+.i-cday.pend .num { position:relative; animation:pendRing 1.8s ease-in-out infinite !important; }
+.i-cday.pend .num::after { content:""; position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:#ff2d55; }
+.i-row.pend { background:rgba(255,45,85,.08) !important; animation:pendInset 1.8s ease-in-out infinite; }
+.i-row.pend .i-party { background:#ff2d55 !important; color:#fff !important; }
+.i-tag.pend { background:#ff2d55; color:#fff; }
+.res-row.is-pend-row { border-left-color:#ff2d55 !important; background:rgba(255,45,85,.09) !important; animation:pendInset 1.8s ease-in-out infinite; }
+.pend-badge { font-family:var(--mono); font-size:0.58rem; font-weight:700; padding:1px 7px; border-radius:10px; background:rgba(255,45,85,.18); color:#ff2d55; border:1px solid rgba(255,45,85,.6); white-space:nowrap; letter-spacing:0.04em; }
+.appr-pill { margin-left:auto; font-family:var(--mono); font-size:0.62rem; font-weight:700; padding:3px 9px; border-radius:12px; background:#ff2d55; color:#fff; white-space:nowrap; }
+.appr-card { background:rgba(255,45,85,.08); border:1.5px solid rgba(255,45,85,.55); border-radius:12px; padding:14px 15px; margin-top:12px; }
+.appr-title { font-family:var(--sans); font-size:1.02rem; font-weight:700; color:#ff2d55; margin-bottom:3px; }
+.appr-sub { font-family:var(--mono); font-size:0.72rem; color:var(--text2); margin-bottom:6px; }
+.appr-list { margin:8px 0 4px; padding-left:18px; font-family:var(--sans); font-size:0.86rem; line-height:1.55; color:var(--text); }
+.appr-list b { color:#ff2d55; }
+.appr-weekend { font-family:var(--sans); font-size:0.8rem; color:var(--text2); margin:6px 0 2px; }
+.appr-weekend b { color:#ff2d55; }
+.appr-script { margin-top:12px; padding:11px 12px; border-radius:10px; background:var(--bg3, rgba(0,0,0,.06)); font-family:var(--sans); font-size:0.95rem; font-weight:600; line-height:1.45; color:var(--text); }
+.appr-script-h { font-family:var(--mono); font-size:0.6rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#ff2d55; margin-bottom:4px; }
+.appr-hint { font-family:var(--mono); font-size:0.66rem; color:var(--text3); margin-top:10px; line-height:1.5; }
+.appr-go { display:block; width:100%; margin-top:6px; padding:15px; border:0; border-radius:12px; background:#ff2d55; color:#fff; font-family:var(--sans); font-size:0.95rem; font-weight:700; cursor:pointer; }
+.appr-go:active { transform:scale(.98); }
+body.ios-mode .appr-sub, body.ios-mode .appr-weekend, body.ios-mode .appr-hint { color:var(--i-label2); }
+body.ios-mode .appr-list, body.ios-mode .appr-script { color:var(--i-label); }
+body.ios-mode .appr-script { background:var(--i-fill); }
+
 </style>
 </head>
 <body>
@@ -2576,6 +2611,7 @@ function renderCalGrid() {
     const btn = document.createElement('button');
     btn.style.cssText=`width:100%;padding:5px 2px 3px;border-radius:5px;border:none;cursor:pointer;font-family:var(--mono);font-size:0.72rem;font-weight:${isSel||isAlert||hasDraft?'700':'400'};background:${isSel?'var(--gold)':hasDraft?'rgba(42,143,224,0.16)':isAlert?'#f0f0f0':isToday?'rgba(196,158,84,0.14)':isInWeek?'rgba(196,158,84,0.05)':'transparent'};color:${isSel?'var(--bg)':hasDraft?'#2a8fe0':isAlert?'#111':isToday?'var(--gold)':'var(--text)'};border:1px solid ${isSel?'var(--gold)':hasDraft?'#2a8fe0':isAlert?'#999':isToday?'rgba(200,150,42,0.3)':isInWeek?'rgba(196,158,84,0.12)':'transparent'};`;
     btn.textContent=d;
+    if (isPendingDate(thisKey)) { btn.classList.add('cal-day-pend'); btn.title='Waiting for manager approval'; }
     if (hasDraft) {
       btn.classList.add('cal-day-draft');
       btn.title='Unfinished reservation: '+draftsToday.map(x=>(x.name||'(no name yet)')+' · '+(x.guests||'?')+'p').join(', ');
@@ -3423,6 +3459,7 @@ function renderWeekStrip() {
     const hasDraft=!!(draftsToday&&draftsToday.length);
     const cell=document.createElement('button');
     cell.style.cssText=`display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px 10px;border-radius:8px;border:1px solid;cursor:pointer;min-width:48px;background:${isSel?'var(--gold)':hasDraft?'rgba(42,143,224,0.16)':isAlert?'#f0f0f0':isToday?'rgba(196,158,84,0.14)':'transparent'};border-color:${isSel?'var(--gold)':hasDraft?'#2a8fe0':isAlert?'#999':isToday?'rgba(196,158,84,0.4)':'var(--border)'};transition:all 0.15s;`;
+    if (isPendingDate(dk)) { cell.classList.add('cal-day-pend'); cell.title='Waiting for manager approval'; }
     if (hasDraft) {
       cell.classList.add('cal-day-draft');
       cell.title='Unfinished reservation: '+draftsToday.map(x=>(x.name||'(no name yet)')+' · '+(x.guests||'?')+'p').join(', ');
@@ -3709,6 +3746,7 @@ function renderHibachi() {
   if (appMode==='guest') {
     document.querySelectorAll('.time-add-btn,.block-btn').forEach(b=>b.style.display='none');
   }
+  applyPendingHeaderGlow();
 }
 
 
@@ -3861,6 +3899,7 @@ function renderTimeSlots() {
           if (isLargeGroup) row.classList.add('is-large-group');
           if (isConfirmed) row.classList.add('is-confirmed');
           if (r.isDraft) row.classList.add('is-draft-row');
+          if (r.needsApproval && !r.isDraft) row.classList.add('is-pend-row');
           const isCardSuspect=resCardSuspect(r);
           if (isCardSuspect) { row.classList.add('is-card-suspect'); row.title='Card number looks fake (repeating digits or 1234) — verify with guest'; }
           row.innerHTML='<button class="confirm-btn'+(isConfirmed?' confirmed':'')+'" title="'+(isConfirmed?'Confirmed by '+escHtml(r.confirmedBy||'?'):'Confirm reservation')+'" onclick="event.stopPropagation();openConfirmModal(\''+key+'\',\''+r.id+'\')">'+(isConfirmed?'✓':'○')+'</button>'
@@ -3870,6 +3909,7 @@ function renderTimeSlots() {
             // override/changed badges hidden from staff view
             +(isCardSuspect?' <span class="card-suspect-badge">⚠ CHECK CARD</span>':'')
             +(r.isDraft?' <span class="draft-badge">● SAVING…</span>':'')
+            +(r.needsApproval&&!r.isDraft?' <span class="pend-badge">● MANAGER OK</span>':'')
             +(r.cardCaptured?' <span title="Card on file" style="font-size:0.6rem;color:var(--green);opacity:0.8">💳</span>':'')
             +(r.noteType==='allergy'?' <span class="note-badge allergy" title="'+escHtml(r.noteText||r.notes||'')+'">ALLERGY</span>':'')
             +(r.noteType==='restriction'?' <span class="note-badge restriction" title="'+escHtml(r.noteText||r.notes||'')+'">REST.</span>':'')
@@ -3925,6 +3965,7 @@ function openHibachiModal(slot, editId) {
   if (editId) {
     const existing = (reservations[key]||{})[editId];
     if (existing && existing.isDraft) { resumeDraft(key, editId); return; }
+    if (existing && existing.needsApproval) { openApprovalReview(key, editId); return; }
     // Editing an existing reservation requires staff password + initials
     openEditAuthModal(slot, editId);
     return;
@@ -4671,6 +4712,7 @@ function _srHeader() {
   return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0 14px;border-bottom:1px solid var(--border2);margin-bottom:16px">'
     +'<div style="font-family:var(--serif);font-size:1.05rem;font-weight:700;color:var(--gold-light)">'+_srDateLabel()+'</div>'
     +'<div style="font-family:var(--mono);font-size:0.9rem;font-weight:600;color:var(--gold)">'+displayTime(_sr.slot)+'</div>'
+    +(_sr.needsApproval?'<span class="appr-pill">Needs manager OK</span>':'')
     +'</div>';
 }
 
@@ -4732,32 +4774,22 @@ function _srStep1() {
 async function srNext1() {
   const g = sanitizeGuests(document.getElementById('srGuests')?.value);
   if (!g||g<1) return _srErr('Enter the number of guests.');
-  if (g>=LARGE_GROUP_PASSWORD_MIN && !isManager()) {
-    const pwd=document.getElementById('fLargeGroupPwd')?.value||'';
-    const ok=await checkPassword(pwd,PWD_HASH_OVER24);
-    if (!ok) {
-      if (!document.getElementById('fLargeGroupPwd')) {
-        const err=document.getElementById('srErr');
-        err.style.display='block';
-        err.textContent='';
-        const div=document.createElement('div');div.style.cssText='margin-bottom:10px';
-        div.innerHTML='<label class="form-label">Override Password (required for over 24 guests)</label>'
-          +'<input class="form-input" id="fLargeGroupPwd" type="password" placeholder="Enter password" style="letter-spacing:0.2em"'
-          +' onkeydown="if(event.key===\'Enter\'){event.preventDefault();srNext1()}">';
-        err.parentNode.insertBefore(div,err);
-        document.getElementById('fLargeGroupPwd').focus();
-      }
-      return _srErr('Maximum is 24 guests. Over 24 requires the override password.');
-    }
-  }
+  // Over 24 guests: no password here any more — warn and send it to manager approval
+  const overLimit = g>=LARGE_GROUP_PASSWORD_MIN && !isManager();
+  if (g>OVERRIDE_MAX_GUESTS) return _srErr('Maximum is '+OVERRIDE_MAX_GUESTS+' guests.');
   // Check grill availability
   const key=dateKey(currentDate);
-  const assign=autoAssignGrill(key,_sr.slot,g,_sr.chefs,_sr.draftId||undefined);
-  if (!assign) {
-    // No automatic availability — show override option (staff pw required)
-    _srShowOverride(g);
-    return;
+  let assign=autoAssignGrill(key,_sr.slot,g,_sr.chefs,_sr.draftId||undefined);
+  // Impossible, or a grill turn under 2h → manager approval check (replaces the 2599 prompt)
+  let chk=approvalCheck(key,_sr.slot,g,_sr.chefs,assign,_sr.draftId||undefined);
+  if (overLimit) {
+    if (!chk || chk.kind==='reassign') chk={ kind:'over24', assign:(chk&&chk.assign)||assign||bestEffortAssign(key,_sr.slot,g,_sr.draftId||undefined), reasons:[] };
+    chk.reasons.unshift({ html:'<b>'+g+' guests is over the 24-guest limit</b> — a manager must approve parties of 25+',
+                          text:g+' guests is over the 24-guest limit' });
   }
+  if (chk && chk.kind==='reassign') assign=chk.assign;
+  else if (chk) { _srShowApproval(g,chk); return; }
+  _sr.needsApproval=null;
   _sr.guests=g;
   _sr.assign=assign;
   _sr.needCard=cardRequired(g,key);
@@ -4817,9 +4849,327 @@ async function srApplyOverride(g) {
   _srStep2();
 }
 
+/* ══════════════════════════════════════════════
+   MANAGER APPROVAL — replaces the 2599 force-book prompt in the new-booking flow.
+   When a time is impossible or a grill turn is under 2h, staff see a check
+   explaining why, scroll a little to reach Continue, and the booking is saved
+   as "needs manager approval". A manager approves it later from the booking.
+   ══════════════════════════════════════════════ */
+const TURN_MIN_MINUTES = 120;   // anything under 2h between seatings on one grill is too soon
+
+function fmtTurnHrs(mins) {
+  const h = Math.round(mins / 6) / 10;          // 90 -> 1.5, 60 -> 1, 30 -> 0.5
+  return (Number.isInteger(h) ? String(h) : h.toFixed(1)) + 'h';
+}
+
+// Every grill turn under 2h that seating `grills` at slotMins would create.
+function turnIssuesFor(dateStr, slotMins, grills, excludeId) {
+  const all = getAllResForDate(dateStr).filter(r => r.slot && r.id !== excludeId && !r.isDraft);
+  const out = [];
+  for (const g of grills) {
+    const gn = Number(g);
+    const starts = all.filter(r => grillsUsedByRes(r).map(Number).includes(gn))
+      .map(r => timeToMinutes(r.slot)).filter(t => t !== slotMins);
+    const prev = starts.filter(t => t < slotMins).sort((a,b)=>b-a)[0];
+    const next = starts.filter(t => t > slotMins).sort((a,b)=>a-b)[0];
+    if (prev !== undefined && slotMins - prev < TURN_MIN_MINUTES)
+      out.push({ grill:gn, mins:slotMins - prev, from:minutesToTime(prev), to:minutesToTime(slotMins) });
+    if (next !== undefined && next - slotMins < TURN_MIN_MINUTES)
+      out.push({ grill:gn, mins:next - slotMins, from:minutesToTime(slotMins), to:minutesToTime(next) });
+  }
+  return out;
+}
+
+// Turns already under 2h on this day (for the Fri/Sat 1–2 limit line).
+function countShortTurnsOnDay(dateStr, excludeId) {
+  const all = getAllResForDate(dateStr).filter(r => r.slot && r.id !== excludeId && !r.isDraft);
+  let n = 0;
+  for (let g = 1; g <= 4; g++) {
+    const starts = [...new Set(all.filter(r => grillsUsedByRes(r).map(Number).includes(g)).map(r => timeToMinutes(r.slot)))].sort((a,b)=>a-b);
+    for (let i = 1; i < starts.length; i++) if (starts[i] - starts[i-1] < TURN_MIN_MINUTES) n++;
+  }
+  return n;
+}
+
+function _minGap(dateStr, slotMins, grills, excludeId) {
+  const iss = turnIssuesFor(dateStr, slotMins, grills, excludeId);
+  return iss.length ? Math.min(...iss.map(i => i.mins)) : Infinity;
+}
+
+// When nothing fits automatically, pick the least-bad grill (or pair) to hold the request.
+function bestEffortAssign(dateStr, slot, guests, excludeId) {
+  const slotMins = timeToMinutes(slot);
+  const all = getAllResForDate(dateStr).filter(r => r.id !== excludeId);
+  const rotation = nextGrillRotationOrder(dateStr, slotMins, excludeId);
+  if (guests >= DOUBLE_GRILL_MIN_GUESTS) {
+    const pairs = nextGrillPairOrder(dateStr, slotMins, excludeId);
+    let best = null;
+    pairs.forEach(([g1,g2], i) => {
+      const busy = all.some(r => timeToMinutes(r.slot) === slotMins && grillsUsedByRes(r).map(Number).some(n => n===g1 || n===g2));
+      const score = (busy ? -1e6 : 0) + Math.min(_minGap(dateStr, slotMins, [g1,g2], excludeId), 1e5) - i;
+      if (!best || score > best.score) best = { score, assign:{ grill:g1, grill2:g2, isDouble:true } };
+    });
+    return best.assign;
+  }
+  let best = null;
+  rotation.forEach((g, i) => {
+    const groups = getGroupsAtGrillAtSlot(dateStr, g, slotMins, excludeId);
+    const hasDouble = all.some(r => timeToMinutes(r.slot) === slotMins && grillsUsedByRes(r).length > 1 && grillsUsedByRes(r).map(Number).includes(g));
+    if (hasDouble) return;
+    let score;
+    if (groups.length) {
+      const total = groups.reduce((s,r)=>s+(r.guests||0),0);
+      const over = total + guests - getSingleGrillCap(groups.length);
+      score = over <= 0 ? 2e5 : -over * 1000;            // join if it fits, else least overfill
+    } else {
+      score = Math.min(_minGap(dateStr, slotMins, [g], excludeId), 1e5);
+    }
+    score -= i;                                           // tie-break: next grill in the 1→2→3→4 loop
+    if (!best || score > best.score) best = { score, assign:{ grill:g, isDouble:false } };
+  });
+  return best ? best.assign : { grill: rotation[0], isDouble:false };
+}
+
+// Plain-language reasons the booking needs a manager.
+function approvalReasons(dateStr, slot, guests, chefs, assign, impossible, excludeId) {
+  const slotMins = timeToMinutes(slot);
+  const all = getAllResForDate(dateStr).filter(r => r.id !== excludeId && !r.isDraft);
+  const grills = assign.isDouble ? [assign.grill, assign.grill2] : [assign.grill];
+  const label = assign.isDouble ? 'Grills ' + grills.join(' + ') : 'Grill ' + assign.grill;
+  const reasons = [];
+  const joining = !assign.isDouble && getGroupsAtGrillAtSlot(dateStr, assign.grill, slotMins, excludeId).length > 0;
+  if (joining) {
+    const groups = getGroupsAtGrillAtSlot(dateStr, assign.grill, slotMins, excludeId);
+    const total = groups.reduce((s,r)=>s+(r.guests||0),0) + guests;
+    const cap = getSingleGrillCap(groups.length);
+    if (total > cap) reasons.push({ html: label + ' would hold <b>' + total + 'p</b> — max is ' + cap + ' for ' + (groups.length+1) + ' groups',
+                                    text: label + ' would hold ' + total + 'p (max ' + cap + ' for ' + (groups.length+1) + ' groups)' });
+  } else {
+    turnIssuesFor(dateStr, slotMins, grills, excludeId).forEach(i => {
+      reasons.push({ html: 'Grill ' + i.grill + ' — <b>' + fmtTurnHrs(i.mins) + ' is too little time</b> (' + displayTime(i.from) + ' → ' + displayTime(i.to) + ')',
+                     text: 'Grill ' + i.grill + ': ' + fmtTurnHrs(i.mins) + ' is too little time (' + displayTime(i.from) + ' → ' + displayTime(i.to) + ')' });
+    });
+    const committed = getChefsCommittedAtSlot(all, slotMins);
+    const grillsOpen = new Set(all.filter(r => timeToMinutes(r.slot) === slotMins).flatMap(r => grillsUsedByRes(r).map(Number))).size;
+    const free = chefs - committed.size;
+    if (free < grills.length || grillsOpen >= free) {
+      reasons.push({ html: 'No free chef — all ' + chefs + ' chef' + (chefs===1?' is':'s are') + ' cooking within an hour of ' + displayTime(slot),
+                     text: 'No free chef (' + chefs + ' on shift, all cooking near ' + displayTime(slot) + ')' });
+    }
+    if (assign.isDouble && checkDoubleCooldown(all, slotMins, excludeId) !== 'ok') {
+      reasons.push({ html: 'Another 15+ party is less than 2h away', text: 'Another 15+ party is less than 2h away' });
+    }
+  }
+  if (impossible && !reasons.length) reasons.push({ html: 'No grill can take ' + guests + 'p at ' + displayTime(slot), text: 'No grill can take ' + guests + 'p at ' + displayTime(slot) });
+  return reasons;
+}
+
+// Decide whether a new booking needs a manager. Returns null when it's fine.
+function approvalCheck(dateStr, slot, guests, chefs, autoAssign, excludeId) {
+  const slotMins = timeToMinutes(slot);
+  if (!autoAssign) {
+    const assign = bestEffortAssign(dateStr, slot, guests, excludeId);
+    return { kind:'impossible', assign, reasons: approvalReasons(dateStr, slot, guests, chefs, assign, true, excludeId) };
+  }
+  const joining = !autoAssign.isDouble && getGroupsAtGrillAtSlot(dateStr, autoAssign.grill, slotMins, excludeId).length > 0;
+  if (joining) return null;                         // sharing a grill that's already seating — no new turn
+  const grills = autoAssign.isDouble ? [autoAssign.grill, autoAssign.grill2] : [autoAssign.grill];
+  if (!turnIssuesFor(dateStr, slotMins, grills, excludeId).length && !autoAssign.tightTiming) return null;
+  // Before asking a manager, see if another grill gives a full 2h turn.
+  if (!autoAssign.isDouble) {
+    const alt = bestEffortAssign(dateStr, slot, guests, excludeId);
+    if (alt && !alt.isDouble && alt.grill !== autoAssign.grill
+        && !getGroupsAtGrillAtSlot(dateStr, alt.grill, slotMins, excludeId).length
+        && !turnIssuesFor(dateStr, slotMins, [alt.grill], excludeId).length) {
+      const all = getAllResForDate(dateStr).filter(r => r.id !== excludeId);
+      const blocked = isGrillBlockedExcluding(dateStr, alt.grill, slotMins, excludeId);
+      if (!blocked && !getChefsCommittedAtSlot(all, slotMins).has('chef_' + alt.grill)) return { kind:'reassign', assign: Object.assign({}, autoAssign, { grill: alt.grill, tightTiming:false }) };
+    }
+  }
+  const reasons = approvalReasons(dateStr, slot, guests, chefs, autoAssign, false, excludeId);
+  if (!reasons.length) return null;
+  return { kind:'tight', assign: autoAssign, reasons };
+}
+
+function _srShowApproval(g, chk) {
+  document.getElementById('srOverrideBlock')?.remove();
+  document.getElementById('srApprovalBlock')?.remove();
+  const errEl = document.getElementById('srErr'); if (errEl) errEl.style.display = 'none';
+  const key = dateKey(currentDate), dow = currentDate.getDay();
+  _sr._pendingCheck = { guests:g, chk };
+  const a = chk.assign;
+  const where = a.isDouble ? 'Grills ' + a.grill + ' + ' + a.grill2 : 'Grill ' + a.grill;
+  let weekendLine = '';
+  if (dow === 5 || dow === 6) {
+    const n = countShortTurnsOnDay(key, _sr.draftId || undefined);
+    weekendLine = '<div class="appr-weekend">' + (dow===5?'Friday':'Saturday') + ' already has <b>' + n + '</b> turn' + (n===1?'':'s') + ' under 2h. Keep it to 1–2.</div>';
+  }
+  const block = document.createElement('div');
+  block.id = 'srApprovalBlock';
+  block.innerHTML =
+    '<div class="appr-card">'
+    + '<div class="appr-title">Manager approval needed</div>'
+    + '<div class="appr-sub">' + g + 'p · ' + displayTime(_sr.slot) + ' · ' + where + '</div>'
+    + '<ul class="appr-list">' + chk.reasons.map(r => '<li>' + r.html + '</li>').join('') + '</ul>'
+    + weekendLine
+    + '<div class="appr-script"><div class="appr-script-h">Tell the guest</div>“I’ll check with my manager and we’ll call you back to confirm.”</div>'
+    + '<div class="appr-hint">Take their name, phone' + (cardRequired(g, key) ? ' and card' : '') + ' as usual. Scroll down to continue ↓</div>'
+    + '</div>'
+    + '<div id="apprSpacer" style="height:0"></div>'
+    + '<button type="button" id="apprGo" class="appr-go" onclick="srApprovalGo()">Continue — needs manager approval →</button>';
+  const guestsRow = document.getElementById('srGuests')?.closest('.form-row');
+  (guestsRow ? guestsRow.parentNode : document.getElementById('modalBody')).appendChild(block);
+  // Hide step 1's normal Continue while the check is showing
+  document.querySelectorAll('#modalBody .btn-gold').forEach(b => { b.dataset.apprHidden = '1'; b.style.display = 'none'; });
+  const inp = document.getElementById('srGuests');
+  if (inp && !inp.dataset.apprWired) {
+    inp.dataset.apprWired = '1';
+    inp.addEventListener('input', () => {
+      document.getElementById('srApprovalBlock')?.remove();
+      document.querySelectorAll('#modalBody [data-appr-hidden]').forEach(b => { b.style.display = ''; delete b.dataset.apprHidden; });
+    });
+  }
+  if (inp) inp.blur();
+  requestAnimationFrame(() => requestAnimationFrame(_apprPlaceButton));
+}
+
+// Push the Continue button just below the visible edge so staff have to scroll a little.
+function _apprPlaceButton() {
+  const btn = document.getElementById('apprGo'), sp = document.getElementById('apprSpacer');
+  if (!btn || !sp) return;
+  const body = document.getElementById('modalBody');
+  const sheet = body.closest('.modal-sheet') || body;
+  const scroller = (getComputedStyle(body).overflowY.match(/auto|scroll/)) ? body : sheet;
+  scroller.scrollTop = 0;
+  let h = 0;
+  for (let i = 0; i < 6; i++) {
+    const vb = Math.min(scroller.getBoundingClientRect().bottom, window.innerHeight);
+    const delta = (vb + 28) - btn.getBoundingClientRect().top;   // button top sits ~28px below the fold
+    if (delta <= 1) break;
+    h += delta; sp.style.height = h + 'px';
+    scroller.scrollTop = 0;
+  }
+}
+
+async function srApprovalGo() {
+  const p = _sr._pendingCheck; if (!p) return;
+  const key = dateKey(currentDate);
+  _sr.guests = p.guests;
+  _sr.assign = Object.assign({}, p.chk.assign, { tightTiming: p.chk.kind === 'tight' });
+  _sr.needsApproval = { kind: p.chk.kind, reasons: p.chk.reasons.map(r => r.text) };
+  _sr.needCard = cardRequired(p.guests, key);
+  delete _sr._pendingCheck;
+  await srSaveDraft();
+  _srStep2();
+}
+
+/* ── Live index of reservations waiting for a manager, so the date bar,
+   calendar and week strip can glow pink. Entries are verified against the
+   real reservation and dropped once approved or deleted. ── */
+let pendingByDate = {};
+let fbPendingListener = null;
+function subscribePendingApprovals() {
+  if (!window._db) return;
+  if (fbPendingListener) fbPendingListener();
+  try {
+    fbPendingListener = window._onValue(window._ref(window._db, 'pendingApprovals'), async snap => {
+      const data = snap.val() || {};
+      const byDate = {};
+      for (const [id, d] of Object.entries(data)) {
+        if (!d || !d.date) continue;
+        (byDate[d.date] = byDate[d.date] || []).push(Object.assign({ id }, d));
+      }
+      pendingByDate = byDate;
+      refreshPendingGlow();
+      // Drop stale entries (approved, deleted, or moved)
+      for (const [id, d] of Object.entries(data)) {
+        if (!d || !d.date) continue;
+        try {
+          const s = await window._get(window._ref(window._db, `reservations/${d.date}/${id}`));
+          const r = s.val();
+          if (!r || !r.needsApproval) await window._remove(window._ref(window._db, `pendingApprovals/${id}`));
+        } catch(e) {}
+      }
+    }, () => {});
+  } catch(e) { console.warn('pendingApprovals listener failed:', e.message); }
+}
+
+function isPendingDate(k) {
+  if (k === dateKey(currentDate) && reservations[k] !== undefined)
+    return getAllResForDate(k).some(r => r.needsApproval && !r.isDraft);
+  return !!(pendingByDate[k] && pendingByDate[k].length);
+}
+
+function anyPendingUpcoming() {
+  const tk = dateKey(new Date());
+  const dates = new Set(Object.keys(pendingByDate));
+  dates.add(dateKey(currentDate));
+  for (const k of dates) if (k >= tk && isPendingDate(k)) return true;
+  return false;
+}
+
+function applyPendingHeaderGlow() {
+  const on = anyPendingUpcoming();
+  document.querySelectorAll('.date-center, #iosTitle').forEach(el => el.classList.toggle('pend-glow', on));
+}
+function refreshPendingGlow() {
+  applyPendingHeaderGlow();
+  const cal = document.getElementById('calDropdown');
+  if (cal && cal.style.display !== 'none' && typeof renderCalGrid === 'function') renderCalGrid();
+  if (typeof renderWeekStrip === 'function') renderWeekStrip();
+  if (typeof window._iosRerender === 'function') window._iosRerender();
+}
+
+/* ── Manager review of a pending booking ── */
+function openApprovalReview(dk, id) {
+  const r = (reservations[dk] || {})[id];
+  if (!r) return;
+  const grills = grillsUsedByRes(r);
+  const where = grills.length > 1 ? 'Grills ' + grills.join(' + ') : 'Grill ' + grills[0];
+  const reasons = Array.isArray(r.approvalReasons) ? r.approvalReasons : [];
+  document.getElementById('modalTitle').textContent = 'Manager Approval';
+  document.getElementById('modalBody').innerHTML =
+    '<div class="appr-card">'
+    + '<div class="appr-title">' + escHtml(r.name || 'Guest') + ' · ' + (r.guests || '?') + 'p</div>'
+    + '<div class="appr-sub">' + displayTime(r.slot) + ' · ' + escHtml(where) + ' · ' + dk + '</div>'
+    + (r.phone ? '<div class="appr-sub">Call back: <a href="tel:' + escHtml(String(r.phone).replace(/[^\d+]/g,'')) + '" style="color:inherit">' + escHtml(r.phone) + '</a></div>' : '')
+    + (reasons.length ? '<ul class="appr-list">' + reasons.map(t => '<li>' + escHtml(t) + '</li>').join('') + '</ul>' : '')
+    + '<div class="appr-hint">Requested by ' + escHtml(r.approvalRequestedBy || r.initials || '?') + '. Once approved, call the guest to confirm.</div>'
+    + '</div>'
+    + '<div class="form-row"><label class="form-label">Approved by (initials) *</label>'
+    + '<input class="form-input" id="apprInitials" type="text" maxlength="4" placeholder="Initials" autocomplete="off"></div>'
+    + (isManager() ? '' :
+       '<div class="form-row"><label class="form-label">Manager password *</label>'
+       + '<input class="form-input" id="apprPwd" type="password" placeholder="Manager password" autocomplete="off" style="letter-spacing:0.18em"'
+       + ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();approveReservation(\'' + dk + '\',\'' + id + '\')}"></div>')
+    + '<div id="apprErr" style="font-family:var(--mono);font-size:0.67rem;color:#c04040;min-height:14px;margin-bottom:8px"></div>'
+    + '<button type="button" class="appr-go" style="margin-top:0" onclick="approveReservation(\'' + dk + '\',\'' + id + '\')">✓ Approve booking</button>'
+    + '<button type="button" class="btn-outline" style="width:100%;padding:12px;margin-top:10px" onclick="openEditAuthModal(\'' + r.slot + '\',\'' + id + '\')">Edit booking ›</button>'
+    + '<button type="button" class="btn-danger" style="margin-top:10px" onclick="quickDeleteRes(\'' + dk + '\',\'' + id + '\',\'' + escHtml(r.name || 'Guest').replace(/'/g,'') + '\')">✕ Decline &amp; delete</button>';
+  showModal();
+}
+
+async function approveReservation(dk, id) {
+  const errEl = document.getElementById('apprErr');
+  const initials = sanitizeInitials(document.getElementById('apprInitials')?.value || '');
+  if (!initials) { if (errEl) errEl.textContent = 'Initials required.'; return; }
+  if (!isManager()) {
+    const ok = await checkPassword(document.getElementById('apprPwd')?.value || '', PWD_HASH_LARGE);
+    if (!ok) { if (errEl) errEl.textContent = '✕ Incorrect password.'; const p = document.getElementById('apprPwd'); if (p) { p.value=''; p.focus(); } return; }
+  }
+  const r = (reservations[dk] || {})[id];
+  try {
+    await setResFields(dk, id, { needsApproval:false, approvedBy:initials, approvedAt:Date.now() });
+    try { await window._remove(window._ref(window._db, `pendingApprovals/${id}`)); } catch(e) {}
+    await logAudit('edit', 'APPROVED — ' + (r?.name || id) + ' · ' + (r?.guests || '?') + 'p · ' + displayTime(r?.slot || '00:00'), initials);
+    closeModal();
+  } catch(e) { if (errEl) errEl.textContent = 'Error: ' + e.message; }
+}
+
 /* ── FORCE ADD (full slot override — pw: 0709) ── */
 function openForceAddModal(slot) {
   if (isClosedDate(currentDate)) { alert(closedMsg(currentDate)); return; }
+  if (!isManager()) { openSteppedModal(slot); return; }   // staff: the approval check replaces the password
   document.getElementById('modalTitle').textContent = 'Force Add — ' + displayTime(slot);
   document.getElementById('modalBody').innerHTML =
     '<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);border-radius:var(--r);padding:12px 13px;margin-bottom:14px">'
@@ -5135,7 +5485,7 @@ async function _srSaveImpl() {
 
   // Use stored assign — re-verify only if not a manual override
   let finalAssign=_sr.assign;
-  if (!_sr.isOverride) {
+  if (!_sr.isOverride && !_sr.needsApproval) {
     const freshAssign=autoAssignGrill(key,_sr.slot,_sr.guests,_sr.chefs,_sr.draftId||undefined);
     if (!freshAssign) return _srErr('⚠ This slot was just filled. Please go back and choose another time.');
     finalAssign=freshAssign;
@@ -5150,6 +5500,14 @@ async function _srSaveImpl() {
     isDraft:false, draftUpdatedAt:null, draftBy:null
   };
   if (_sr.isOverride) { data.overrideBooked=true; data.managerOverride=true; data.overrideType='too-many'; }
+  const _needsAppr=!!(_sr.needsApproval && !isManager());
+  if (_needsAppr) {
+    data.needsApproval=true; data.approvalKind=_sr.needsApproval.kind;
+    data.approvalReasons=_sr.needsApproval.reasons||[];
+    data.approvalRequestedBy=initials; data.approvalRequestedAt=Date.now();
+  } else if (_sr.needsApproval) {
+    data.approvedBy=initials; data.approvedAt=Date.now(); data.approvalReasons=_sr.needsApproval.reasons||[];
+  }
 
   if (_sr.needCard && (!_sr.card || _sr.card.replace(/\s/g,'').length<12 || !_sr.expiry || _sr.expiry.length<5)) {
     return _srErr('Groups of '+CARD_REQUIRED_MIN+' or more need a card number and expiry. Go back and enter the card.');
@@ -5171,7 +5529,8 @@ async function _srSaveImpl() {
       newId = pushRef.key;
     }
     const grillStr=finalAssign.isDouble?'Grills '+finalAssign.grill+'+'+finalAssign.grill2:'Grill '+finalAssign.grill;
-    await logAudit('create',_sr.name+' · '+_sr.guests+'p · '+displayTime(_sr.slot)+' · '+grillStr,initials);
+    await logAudit('create',_sr.name+' · '+_sr.guests+'p · '+displayTime(_sr.slot)+' · '+grillStr+(_needsAppr?' · NEEDS MANAGER APPROVAL':''),initials);
+    if (_needsAppr) { try { await window._set(window._ref(window._db,`pendingApprovals/${newId}`),{date:key,slot:_sr.slot,name:_sr.name,guests:_sr.guests,updatedAt:Date.now()}); } catch(e) { console.warn('pendingApprovals index write failed:', e.message); } }
     if (data.card) postToVault(key, newId, data);
     if (_sr.draftId) { try { await window._remove(window._ref(window._db, `activeDrafts/${_sr.draftId}`)); } catch(e) {} }
     clearDraftPointer();
@@ -6156,6 +6515,7 @@ function startApp() {
   setTimeout(checkForAbandonedDraft, 1500);
   // Live index of all open drafts across every date, for the calendar pulse marker
   subscribeActiveDrafts();
+  subscribePendingApprovals();
 }
 
 function getDisplayName(resId,realName,dateStr) {
@@ -6607,6 +6967,7 @@ window._preloadAllReservations = preloadAllReservations;
     const live = $('iosLive'); const up = !!window._fbReady; live.textContent = up ? 'Live' : 'Offline'; live.classList.toggle('off', !up);
     renderWeek(key, tk);
     renderBanners(key);
+    applyPendingHeaderGlow();
     const seg = document.querySelector('#iosTodayScr .i-seg');
     if (seg) seg.style.display = isClosedDate(key) ? 'none' : '';
     if (isClosedDate(key)) { $('iosStats').innerHTML = ''; $('iosSlots').innerHTML = iosClosedHTML(key, false); return; }
@@ -6640,6 +7001,7 @@ window._preloadAllReservations = preloadAllReservations;
           + `<div class="i-group">${g.members.map(r => rowHTML(r, key, s, isToday, nowMins, g.double)).join('')}</div>`).join('') + '</div>';
     }).join('');
   }
+  window._iosRerender = () => { try { render(); } catch(e) {} };
   function iosClosedHTML(k, dining){
     let h = `<div class="i-empty i-closed"><b>Closed</b><div class="ic-name">${esc(closedDayName(k))}</div>We’re closed today. Reservations can’t be made for this date.</div>`;
     const rows = dining
@@ -6663,6 +7025,8 @@ window._preloadAllReservations = preloadAllReservations;
     const t = timeToMinutes(r.slot), soon = isToday && nowMins>=t-10 && nowMins<=t+5;
     const tags = [];
     if (r.isDraft) tags.push('<span class="i-tag draft">Booking…</span>');
+    const pend = !!(r.needsApproval && !r.isDraft);
+    if (pend) tags.push('<span class="i-tag pend">Needs manager</span>');
     if (soon && !r.isDraft) tags.push('<span class="i-tag ok">Seat now</span>');
     const sus = resCardSuspect(r);
     if (sus) tags.push('<span class="i-tag sus">Check card</span>');
@@ -6671,7 +7035,7 @@ window._preloadAllReservations = preloadAllReservations;
     const sub = [r.phone, r.initials].filter(Boolean).map(esc).join('  ');
     const big = (r.guests||0) >= DOUBLE_GRILL_MIN_GUESTS, ovr = !!(r.managerOverride || r.overrideBooked);
     return `<div class="i-sw" data-sw="${esc(r.id)}"><button type="button" class="i-swdel" data-del="${esc(r.id)}" tabindex="-1">Delete</button>`
-      + `<div class="i-row${soon?' soon':''}${r.isDraft?' draft':''}${big?' big':''}${big&&ovr?' ovr':''}${sus?' sus':''}" role="button" tabindex="0" data-res="${esc(r.id)}" data-slot="${slot}">`
+      + `<div class="i-row${soon?' soon':''}${r.isDraft?' draft':''}${pend?' pend':''}${big?' big':''}${big&&ovr?' ovr':''}${sus?' sus':''}" role="button" tabindex="0" data-res="${esc(r.id)}" data-slot="${slot}">`
       + `<span class="i-party${dbl?' dbl':''}">${r.guests||''}</span>`
       + `<div class="main"><div class="t1">${esc(name)}</div><div class="t2">${sub||'&nbsp;'}</div>${noteLine(r)}</div>`
       + `<span class="i-tags">${tags.join('')}</span>`
@@ -6704,7 +7068,7 @@ window._preloadAllReservations = preloadAllReservations;
     let h = '';
     for (let i=0;i<8;i++){
       const d = addDays(start,i), k = dateKey(d), g = countFn(k);
-      h += `<button type="button" class="i-day${k===key?' sel':''}${k===tk?' today':''}${(!elId||elId==='iosWeek')&&hasDraft(k)?' draft':''}" data-day="${k}"><div class="dw">${WD[d.getDay()]}</div><div class="dn">${d.getDate()}</div><div class="dg">${isClosedDate(k)?'Closed':g?g+'p':''}</div></button>`;
+      h += `<button type="button" class="i-day${k===key?' sel':''}${k===tk?' today':''}${(!elId||elId==='iosWeek')&&hasDraft(k)?' draft':''}${(!elId||elId==='iosWeek')&&isPendingDate(k)?' pend':''}" data-day="${k}"><div class="dw">${WD[d.getDay()]}</div><div class="dn">${d.getDate()}</div><div class="dg">${isClosedDate(k)?'Closed':g?g+'p':''}</div></button>`;
     }
     w.innerHTML = h;
     const s = w.querySelector('.sel'); if (s && !w._touched) s.scrollIntoView({inline:'center', block:'nearest'});
@@ -6746,7 +7110,7 @@ window._preloadAllReservations = preloadAllReservations;
       let h = ''; for (let i=0;i<lead;i++) h += '<span></span>';
       for (let d=1; d<=days; d++){
         const k = dateKey(new Date(y,m,d)), n = count(k);
-        h += `<button type="button" class="i-cday${k===sel?' sel':''}${k===tk?' today':''}${k<tk?' past':''}${!dining&&hasDraft(k)?' draft':''}" data-k="${k}"><span class="num">${d}</span><span class="cnt">${isClosedDate(k)?'Closed':n?n+'p':''}</span></button>`;
+        h += `<button type="button" class="i-cday${k===sel?' sel':''}${k===tk?' today':''}${k<tk?' past':''}${!dining&&hasDraft(k)?' draft':''}${!dining&&isPendingDate(k)?' pend':''}" data-k="${k}"><span class="num">${d}</span><span class="cnt">${isClosedDate(k)?'Closed':n?n+'p':''}</span></button>`;
       }
       const g = $('iosJGrid'); g.innerHTML = h; g.className = 'i-calgrid' + (dirn ? (dirn>0?' i-in':' i-back') : '');
     };
@@ -7240,7 +7604,7 @@ window._preloadAllReservations = preloadAllReservations;
   function stepParty(el){
     const B = S.book;
     const when = currentDate.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'});
-    let h = `<div class="i-q">How many guests?</div><div class="i-hint">${B.kind==='dining' ? 'Dining room, '+when : when+(B.preset?' at '+ampm(B.preset):'')+'. 15 or more gets a double grill; over 24 needs the override password.'}</div><div class="i-pgrid">`;
+    let h = `<div class="i-q">How many guests?</div><div class="i-hint">${B.kind==='dining' ? 'Dining room, '+when : when+(B.preset?' at '+ampm(B.preset):'')+'. 15 or more gets a double grill; over 24 needs manager approval.'}</div><div class="i-pgrid">`;
     for (let n=1;n<=12;n++) h += `<button type="button" class="i-pbtn${B.party===n?' sel':''}" data-n="${n}">${n}</button>`;
     h += `</div><div class="i-stepper"><span>Larger party</span><b id="iosPv" style="font-size:20px">${B.party>12?B.party:''}</b><span class="ctl"><button type="button" id="iosPm" aria-label="Fewer">−</button><button type="button" id="iosPp" aria-label="More">+</button></span><button type="button" class="go" id="iosPgo">Next</button></div>`;
     el.innerHTML = h;
