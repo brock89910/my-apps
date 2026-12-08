@@ -1748,6 +1748,8 @@ body.ios-mode .tbl-msg { color:#d70015; }
 .appr-weekend { font-family:var(--sans); font-size:0.8rem; color:var(--text2); margin:6px 0 2px; }
 .appr-weekend b { color:#ff2d55; }
 .appr-script { margin-top:12px; padding:11px 12px; border-radius:10px; background:var(--bg3, rgba(0,0,0,.06)); font-family:var(--sans); font-size:0.95rem; font-weight:600; line-height:1.45; color:var(--text); }
+.appr-script-2 { display:flex; align-items:center; gap:8px; margin-top:14px; padding-top:12px; border-top:1px dashed rgba(255,45,85,.4); font-size:0.9rem; font-weight:700; color:#ff2d55; }
+.appr-script-dot { flex:0 0 auto; width:8px; height:8px; border-radius:50%; background:#ff2d55; animation:iDot 1.2s ease-in-out infinite; }
 .appr-script-h { font-family:var(--mono); font-size:0.6rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#ff2d55; margin-bottom:4px; }
 .appr-hint { font-family:var(--mono); font-size:0.66rem; color:var(--text3); margin-top:10px; line-height:1.5; }
 .appr-go { display:block; width:100%; margin-top:6px; padding:15px; border:0; border-radius:12px; background:#ff2d55; color:#fff; font-family:var(--sans); font-size:0.95rem; font-weight:700; cursor:pointer; }
@@ -5012,7 +5014,8 @@ function _srShowApproval(g, chk) {
     + '<div class="appr-sub">' + g + 'p · ' + displayTime(_sr.slot) + ' · ' + where + '</div>'
     + '<ul class="appr-list">' + chk.reasons.map(r => '<li>' + r.html + '</li>').join('') + '</ul>'
     + weekendLine
-    + '<div class="appr-script"><div class="appr-script-h">Tell the guest</div>“I’ll check with my manager and we’ll call you back to confirm.”</div>'
+    + '<div class="appr-script"><div class="appr-script-h">Tell the guest</div>“I’ll check with my manager and we’ll call you back to confirm.”'
+    + '<div class="appr-script-2"><span class="appr-script-dot"></span>Explain no-show card policy for no surprise</div></div>'
     + '<div class="appr-hint">Take their name, phone' + (cardRequired(g, key) ? ' and card' : '') + ' as usual. Scroll down to continue ↓</div>'
     + '</div>'
     + '<div id="apprSpacer" style="height:0"></div>'
