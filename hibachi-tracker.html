@@ -52,6 +52,7 @@
   window._remove  = remove;
   window._push    = push;
   window._get     = get;
+  window._getIdToken = () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null);
 
   // Expose auth actions to inline onclick handlers (module scope is isolated)
   window._firebaseLogin = function () {
@@ -1156,9 +1157,9 @@ body.staff-mode .real-name { display: inline; }
 }
 
 /* ══════════════════════════════════════════════
-   iOS MODE (1599 → floating "iOS view" pill)
+   iOS MODE (staff → floating "iOS view" pill)
    Everything below is scoped to body.ios-mode, so it can never
-   change how classic 1599 / manager / guest look.
+   change how classic staff / manager / guest look.
    Legacy variables are re-pointed so the existing modals
    (booking steps, edit, overrides, confirm, chef removal) adopt the iOS look.
    ══════════════════════════════════════════════ */
@@ -2182,7 +2183,7 @@ body:not(.ios-mode) .sn-btn { color:#0e0d0c; }
 </div>
 
 
-<!-- ════ iOS APP (1599 via the view pill) — same data and functions as staff, iOS screens ════ -->
+<!-- ════ iOS APP (staff via the view pill) — same data and functions as staff, iOS screens ════ -->
 <div id="iosApp">
   <main class="i-screen on" id="iosTodayScr" aria-label="Reservations">
     <div class="i-nav"><span class="i-live" id="iosLive">Live</span><button class="i-link" id="iosGoToday" type="button">Today</button></div>
@@ -2289,7 +2290,7 @@ function tallyRecs(dk, recs) {
   const fromMin = timeToMinutes(from);
   return recs.filter(r => r && r.slot && timeToMinutes(r.slot) >= fromMin);
 }
-const PWD_HASH_OVER24 = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // 2017040334 — parties over 24
+const PWD_HASH_OVER24 = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // parties over 24
 const WARN_GUESTS                = 10;
 const COOK_BLOCK_MINUTES         = 60;
 const SEAT_BLOCK_MINUTES         = 90;
@@ -2299,11 +2300,11 @@ const CARD_REQUIRED_MIN          = 4;
 let unlockedCardIds = new Set();
 
 /* ── PASSWORDS (SHA-256) ── */
-const PWD_HASH_CARD   = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // 2017040334 — view card details
-const PWD_HASH_LARGE  = '533099ac357e5586238f6be92e706eacb5dea6559fa61b979069c39c5efe8cee'; // 2599 — large group override
-const PWD_HASH_EXPORT = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // 2017040334 — export tab
-const PWD_HASH_CHEF   = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // 2017040334 — chef removal
-const PWD_HASH_EDIT   = '53d6668b995a4117d05d7799f6563672f4659d05f9f9fd45f961164de256b5d0'; // 0709 — edit existing reservation
+const PWD_HASH_CARD   = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // view card details
+const PWD_HASH_LARGE  = '533099ac357e5586238f6be92e706eacb5dea6559fa61b979069c39c5efe8cee'; // large group override
+const PWD_HASH_EXPORT = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // export tab
+const PWD_HASH_CHEF   = '25acb16856540e76e3d7646bc13427d5eb2511cba626de1000b56956af4cc117'; // chef removal
+const PWD_HASH_EDIT   = '53d6668b995a4117d05d7799f6563672f4659d05f9f9fd45f961164de256b5d0'; // edit existing reservation
 
 async function hashPassword(str) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
@@ -4212,6 +4213,7 @@ function _openHibachiModalInner(slot, editId) {
     +'<option value="other"'+(existing&&existing.noteType==='other'?' selected':'')+'>Other</option>'
     +'</select>'
     +'<input class="form-input" id="fNoteText" type="text" placeholder="Max 10 words…" maxlength="80" value="'+escHtml(existing?existing.noteText||'':'')+'" oninput="checkNoteWordLimit()"></div>'
+    +(!editId&&ecEnabled()?'<div class="form-row"><label class="form-label" for="fEmail">Email confirmation (optional)</label><input class="form-input" id="fEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Guest email. They will also see the note."></div>':'')
     +'<div id="noteWordErr" style="font-family:var(--mono);font-size:0.6rem;color:#c04040;margin-top:3px;display:none">Max 10 words</div></div>'
     +'<div id="formErr"></div>'
     +'<button class="btn-gold" onclick="saveHibachi(\''+key+'\',\''+(editId||'')+'\')">'+saveLbl+'</button>'
@@ -4364,6 +4366,7 @@ function openEditChooser(slot, editId, flashMsg) {
       + opt('📞','phone','Phone Number', r.phone||'—')
       + opt('💳','card','Card Details', cardStatus)
       + opt('📝','note','Note', noteVal)
+      + (ecEnabled() ? opt('✉️','email','Email', ecStatus(r)).replace("openEditField('email')","closeModal();ecOpen('hibachi','"+key+"','"+editId+"')") : '')
       + '</div>'
       + '<button class="btn-danger" style="margin-top:16px" onclick="confirmDeleteFromChooser(\''+key+'\',\''+editId+'\')">✕ Delete Reservation</button>'
       + (isManager()
@@ -4782,7 +4785,7 @@ async function cleanupStaleDrafts() {
 setInterval(cleanupStaleDrafts, 5 * 60 * 1000);
 
 /* ══════════════════════════════════════════════
-   STEPPED RESERVATION FLOW — staff (1599)
+   STEPPED RESERVATION FLOW — staff (staff login)
    State held in _sr (stepped reservation) object
    ══════════════════════════════════════════════ */
 let _sr = {}; // stepped reservation working state
@@ -4807,6 +4810,8 @@ function _srProgress(step) {
   const steps = _sr.needCard
     ? ['#','Name','Phone','Card','Exp','Init','Note']
     : ['#','Name','Phone','Init','Note'];
+  if (ecEnabled()) steps.push('Email');
+  if (!_sr.needCard && step>3) step-=2;   // no card steps
   return '<div style="display:flex;gap:3px;margin-bottom:16px">'
     + steps.map((s,i)=>{
         const n=i+1;
@@ -4866,7 +4871,7 @@ async function srNext1() {
   // Check grill availability
   const key=dateKey(currentDate);
   let assign=autoAssignGrill(key,_sr.slot,g,_sr.chefs,_sr.draftId||undefined);
-  // Impossible, or a grill turn under 2h → manager approval check (replaces the 2599 prompt)
+  // Impossible, or a grill turn under 2h → manager approval check (replaces the password prompt)
   let chk=approvalCheck(key,_sr.slot,g,_sr.chefs,assign,_sr.draftId||undefined);
   if (overLimit) {
     if (!chk || chk.kind==='reassign') chk={ kind:'over24', assign:(chk&&chk.assign)||assign||bestEffortAssign(key,_sr.slot,g,_sr.draftId||undefined), reasons:[] };
@@ -4936,7 +4941,7 @@ async function srApplyOverride(g) {
 }
 
 /* ══════════════════════════════════════════════
-   MANAGER APPROVAL — replaces the 2599 force-book prompt in the new-booking flow.
+   MANAGER APPROVAL — replaces the password force-book prompt in the new-booking flow.
    When a time is impossible or a grill turn is under 2h, staff see a check
    explaining why, scroll a little to reach Continue, and the booking is saved
    as "needs manager approval". A manager approves it later from the booking.
@@ -5221,7 +5226,7 @@ function openApprovalReview(dk, id) {
     + '<div class="appr-sub">' + displayTime(r.slot) + ' · ' + escHtml(where) + ' · ' + dk + '</div>'
     + (r.phone ? '<div class="appr-sub">Call back: <a href="tel:' + escHtml(String(r.phone).replace(/[^\d+]/g,'')) + '" style="color:inherit">' + escHtml(r.phone) + '</a></div>' : '')
     + (reasons.length ? '<ul class="appr-list">' + reasons.map(t => '<li>' + escHtml(t) + '</li>').join('') + '</ul>' : '')
-    + '<div class="appr-hint">Requested by ' + escHtml(r.approvalRequestedBy || r.initials || '?') + '. Once approved, call the guest to confirm.</div>'
+    + '<div class="appr-hint">Requested by ' + escHtml(r.approvalRequestedBy || r.initials || '?') + '. Once approved, call the guest to confirm.' + (r.confirmEmail && ecEnabled() ? ' The email to ' + escHtml(r.confirmEmail) + ' sends by itself when you approve.' : '') + '</div>'
     + '</div>'
     + '<div class="form-row"><label class="form-label">Approved by (initials) *</label>'
     + '<input class="form-input" id="apprInitials" type="text" maxlength="4" placeholder="Initials" autocomplete="off"></div>'
@@ -5250,10 +5255,11 @@ async function approveReservation(dk, id) {
     try { await window._remove(window._ref(window._db, `pendingApprovals/${id}`)); } catch(e) {}
     await logAudit('edit', 'APPROVED — ' + (r?.name || id) + ' · ' + (r?.guests || '?') + 'p · ' + displayTime(r?.slot || '00:00'), initials);
     closeModal();
+    if (r) ecAfterSave('hibachi', dk, id, Object.assign({}, r, { needsApproval:false }));
   } catch(e) { if (errEl) errEl.textContent = 'Error: ' + e.message; }
 }
 
-/* ── FORCE ADD (full slot override — pw: 0709) ── */
+/* ── FORCE ADD (full slot override) ── */
 function openForceAddModal(slot) {
   if (isClosedDate(currentDate)) { alert(closedMsg(currentDate)); return; }
   if (!isManager()) { openSteppedModal(slot); return; }   // staff: the approval check replaces the password
@@ -5276,7 +5282,7 @@ function openForceAddModal(slot) {
 async function submitForceAdd(slot) {
   const pwd = document.getElementById('forceAddPwd')?.value || '';
   const errEl = document.getElementById('forceAddErr');
-  const ok = await checkPassword(pwd, PWD_HASH_LARGE); // 2599
+  const ok = await checkPassword(pwd, PWD_HASH_LARGE);
   if (!ok) {
     if (errEl) { errEl.textContent = '✕ Incorrect password.'; }
     document.getElementById('forceAddPwd').value = '';
@@ -5497,6 +5503,7 @@ async function srNext6() {
 
 /* ── STEP 7: Notes (skippable) ── */
 function _srStep7() {
+  const mail=ecEnabled();
   document.getElementById('modalTitle').textContent = 'New Reservation';
   document.getElementById('modalBody').innerHTML =
     _srHeader()
@@ -5507,7 +5514,7 @@ function _srStep7() {
     +' · <span style="color:var(--gold2)">'+_sr.initials+'</span>'
     +'</div>'
     +'<div class="form-row"><label class="form-label" style="font-size:0.85rem;margin-bottom:4px">Any notes?</label>'
-    +'<div style="font-family:var(--mono);font-size:0.62rem;color:var(--text3);margin-bottom:10px">Allergies, dietary restrictions, special requests — or skip.</div>'
+    +'<div style="font-family:var(--mono);font-size:0.62rem;color:var(--text3);margin-bottom:10px">Allergies, dietary restrictions, special requests — or skip.'+(mail?' If they want an email, the guest will read this note.':'')+'</div>'
     +'<select class="form-select" id="srNoteType" style="margin-bottom:8px">'
     +'<option value="">— No note —</option>'
     +'<option value="allergy">🚨 Allergy</option>'
@@ -5518,17 +5525,54 @@ function _srStep7() {
     +'</select>'
     +'<input class="form-input" id="srNoteText" type="text" placeholder="Describe in max 10 words…" maxlength="80"'
     +' oninput="checkNoteWordLimit_sr()"'
-    +' onkeydown="if(event.key===\'Enter\'){event.preventDefault();srSave()}">'
+    +' onkeydown="if(event.key===\'Enter\'){event.preventDefault();'+(mail?'srNext7':'srSave')+'()}">'
     +'<div id="noteWordErr" style="font-family:var(--mono);font-size:0.6rem;color:#c04040;margin-top:3px;display:none">Max 10 words</div>'
     +'</div>'
     +'<div id="srErr" style="display:none;font-family:var(--mono);font-size:0.67rem;color:#c04040;margin-bottom:8px"></div>'
     +'<div style="display:flex;gap:8px">'
     +'<button class="btn-outline" style="flex:0 0 80px;padding:12px" onclick="_srStep6()">← Back</button>'
-    +'<button class="btn-gold" style="flex:1;padding:14px" onclick="srSave()">✓ Confirm Reservation</button>'
+    +(mail?_srContinueBtn('Continue','srNext7'):'<button class="btn-gold" style="flex:1;padding:14px" onclick="srSave()">✓ Confirm Reservation</button>')
     +'</div>'
-    +'<button onclick="srSave()" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:1px solid var(--border2);border-radius:var(--r);font-family:var(--mono);font-size:0.67rem;color:var(--text3);cursor:pointer">Skip — no notes</button>';
+    +(mail?'':'<button onclick="srSave()" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:1px solid var(--border2);border-radius:var(--r);font-family:var(--mono);font-size:0.67rem;color:var(--text3);cursor:pointer">Skip — no notes</button>');
   showModal();
   setTimeout(()=>document.getElementById('srNoteType')?.focus(),80);
+}
+
+function srNext7() {
+  _sr.noteType=document.getElementById('srNoteType')?.value||'';
+  _sr.noteText=sanitizeText(document.getElementById('srNoteText')?.value,120);
+  _srStep8();
+}
+
+/* ── STEP 8: Email confirmation (optional) + final check, then save ── */
+function _srStep8() {
+  document.getElementById('modalTitle').textContent = 'New Reservation';
+  document.getElementById('modalBody').innerHTML =
+    _srHeader()
+    + _srProgress(8)
+    +'<div class="form-row"><label class="form-label" for="srEmail" style="font-size:0.85rem;margin-bottom:8px">Email confirmation?</label>'
+    +'<input class="form-input" id="srEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" placeholder="Guest email, or leave blank"'
+    +' style="font-size:1.1rem;padding:13px" oninput="srEmailInput()"'
+    +' onkeydown="if(event.key===\'Enter\'){event.preventDefault();srConfirm()}"></div>'
+    + ecPreview('hibachi', dateKey(currentDate), _sr)
+    +'<div id="srErr" role="alert" style="display:none;font-family:var(--mono);font-size:0.8rem;color:#c04040;margin-bottom:8px"></div>'
+    +'<div style="display:flex;gap:8px">'
+    +'<button class="btn-outline" style="flex:0 0 80px;padding:12px" onclick="srEmailBack()">← Back</button>'
+    +'<button class="btn-gold" id="srConfirmBtn" style="flex:1;padding:14px" onclick="srConfirm()">'+ecBtnLabel(_sr.email,_sr.needsApproval&&!isManager())+'</button>'
+    +'</div>';
+  showModal();
+  setTimeout(()=>document.getElementById('srEmail')?.focus(),80);
+}
+function srEmailInput() {
+  _sr.email=document.getElementById('srEmail').value.trim();
+  const b=document.getElementById('srConfirmBtn'); if (b) b.textContent=ecBtnLabel(_sr.email,_sr.needsApproval&&!isManager());
+  _srErr('');
+}
+function srEmailBack() { _sr.email=document.getElementById('srEmail')?.value.trim()||''; _srStep7(); }
+function srConfirm() {
+  _sr.email=document.getElementById('srEmail')?.value.trim()||'';
+  if (_sr.email && !ecValid(_sr.email)) return _srErr('Check the email address, or clear it to book without one.');
+  return srSave();
 }
 
 function checkNoteWordLimit_sr() {
@@ -5586,6 +5630,7 @@ async function _srSaveImpl() {
     isDouble:finalAssign.isDouble||false, updatedAt:Date.now(),
     isDraft:false, draftUpdatedAt:null, draftBy:null
   };
+  if (_sr.email && ecEnabled()) data.confirmEmail=_sr.email;
   if (_sr.isOverride) { data.overrideBooked=true; data.managerOverride=true; data.overrideType='too-many'; }
   const _needsAppr=!!(_sr.needsApproval && !isManager());
   if (_needsAppr) {
@@ -5622,6 +5667,7 @@ async function _srSaveImpl() {
     if (_sr.draftId) { try { await window._remove(window._ref(window._db, `activeDrafts/${_sr.draftId}`)); } catch(e) {} }
     clearDraftPointer();
     closeModal();
+    ecAfterSave('hibachi', key, newId, data);
   } catch(e) {
     if (_saveBtn) { _saveBtn.dataset.locked=''; _saveBtn.style.opacity=''; }
     _srErr('Error saving: '+e.message);
@@ -5837,6 +5883,8 @@ async function _saveHibachiImpl(dk,editId) {
   if (!name)               return showErr('Guest name is required.');
   if (!guests||guests<1)   return showErr('Party size must be at least 1.');
   if (guests>OVERRIDE_MAX_GUESTS) return showErr('Maximum party size is '+OVERRIDE_MAX_GUESTS+'.');
+  const _em=document.getElementById('fEmail')?.value.trim()||'';
+  if (_em && !ecValid(_em)) return showErr('Check the email address, or clear it to book without one.');
   if (!initials)           return showErr('Staff initials are required.');
   if (!phone||(phone.length!==7&&phone.length!==10)) return showErr('Phone must be 7 digits (local) or 10 digits (with area code).');
 
@@ -5902,6 +5950,9 @@ async function _saveHibachiImpl(dk,editId) {
     if (oldR?.cardSuspect) data.cardSuspect=true;
     if (oldR?.managerOverride&&!data.managerOverride) data.managerOverride=true;
   }
+  if (editId) ecKeep(data,(reservations[dk]||{})[editId]);
+  else { const em=document.getElementById('fEmail')?.value.trim()||''; if (em) data.confirmEmail=em; }
+  let _newResId=null;
   const oldData=editId?(reservations[dk]||{})[editId]:null;
   const grillStr=assign.isDouble?'Grills '+assign.grill+'+'+assign.grill2:'Grill '+assign.grill;
   try {
@@ -5911,11 +5962,12 @@ async function _saveHibachiImpl(dk,editId) {
       if (data.card) postToVault(dk, editId, data);
     } else {
       const pushRef = await safeWrite(window._ref(window._db,`reservations/${dk}`),data,'push');
-      const newId = pushRef.key;
+      const newId = _newResId = pushRef.key;
       await logAudit('create',name+' · '+guests+'p · '+displayTime(slot)+' · '+grillStr,initials);
       if (data.card) postToVault(dk, newId, data);
     }
     closeModal();
+    if (_newResId) ecAfterSave('hibachi', dk, _newResId, data);
   } catch(e) { showErr('Firebase error: '+e.message); }
 }
 
@@ -5970,6 +6022,9 @@ async function _saveHibachiOverrideImpl(dk,editId) {
     if (oldOv.cardSuspect) data.cardSuspect=true;
   }
   const grillStr=isDouble?'Grills '+g1+'+'+g2+' (OVERRIDE)':'Grill '+g1+' (OVERRIDE)';
+  if (oldOv) ecKeep(data,oldOv);
+  else { const em=document.getElementById('fEmail')?.value.trim()||''; if (em && !ecValid(em)) { if(oeEl){oeEl.textContent='✕ Check the email address, or clear it';oeEl.style.display='block';} return; } if (em) data.confirmEmail=em; }
+  let _newResId=null;
   try {
     if (editId) {
       await window._set(window._ref(window._db,`reservations/${dk}/${editId}`),data);
@@ -5977,11 +6032,12 @@ async function _saveHibachiOverrideImpl(dk,editId) {
       if (data.card) postToVault(dk, editId, data);
     } else {
       const pushRef = await window._push(window._ref(window._db,`reservations/${dk}`),data);
-      const newId = pushRef.key;
+      const newId = _newResId = pushRef.key;
       await logAudit('create',name+' · '+guests+'p · '+displayTime(slot)+' · '+grillStr,initials);
       if (data.card) postToVault(dk, newId, data);
     }
     closeModal();
+    if (_newResId) ecAfterSave('hibachi', dk, _newResId, data);
   } catch(e) { if(oeEl){oeEl.textContent='Firebase error: '+e.message;oeEl.style.display='block';} }
 }
 
@@ -6024,8 +6080,11 @@ function openDiningModal(existing) {
     +'<input class="form-input" id="dPhone" type="tel" placeholder="506-555-0100" value="'+escHtml(existing?existing.phone||'':'')+'"></div>'
     +'<div class="form-row"><label class="form-label">Notes</label>'
     +'<textarea class="form-textarea" id="dNotes" placeholder="Allergies, preferences…">'+escHtml(existing?existing.notes||'':'')+'</textarea></div>'
+    +(ecEnabled()?'<div class="form-row"><label class="form-label">Seating request</label>'+ecSeatRow('dSeat',existing?existing.seatPref:'')+'</div>':'')
+    +(!existing&&ecEnabled()?'<div class="form-row"><label class="form-label" for="dEmail">Email confirmation (optional)</label><input class="form-input" id="dEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Guest email. They will also see the notes."></div>':'')
     +'<div id="formErr"></div>'
     +'<button class="btn-gold" onclick="saveDining(\''+dateKey(currentDate)+'\',\''+(existing?existing.id||'':'')+'\')">'+( existing?'✓ Update':'✓ Add to Dining')+'</button>'
+    +(existing&&ecEnabled()?'<button type="button" class="btn-outline" style="width:100%;padding:12px;margin-top:10px" onclick="closeModal();ecOpen(\'dining\',\''+dateKey(currentDate)+'\',\''+existing.id+'\')">✉️ Email confirmation: '+ecStatus(existing)+'</button>':'')
     +deleteBtn;
   showModal();
   if (sdDay) _renderDTablePicker();
@@ -6050,10 +6109,20 @@ async function saveDining(dk,editId) {
     if (err) return showErr(err);
     if (inFcfsWindow(dk, time)) data.table=table;
   }
+  if (editId) ecKeep(data,(diningReservations[dk]||{})[editId]);
+  if (document.getElementById('dSeat')) {
+    const seat=ecSeatOf('dSeat'), em=document.getElementById('dEmail')?.value.trim()||'';
+    if (em && !ecValid(em)) return showErr('Check the email address, or clear it to book without one.');
+    data.notes=ecSeatNotes(data.notes, seat, data.seatPref);
+    if (seat) data.seatPref=seat; else delete data.seatPref;
+    if (em) data.confirmEmail=em;
+  }
+  let _newResId=null;
   try {
     if (editId) { await window._set(window._ref(window._db,`dining/${dk}/${editId}`),data); await logAudit('edit','Dining: '+name+' · '+guests+'p · '+displayTime(time)+(data.table?' · Table '+data.table:''),''); }
-    else { await window._push(window._ref(window._db,`dining/${dk}`),data); await logAudit('create','Dining: '+name+' · '+guests+'p · '+displayTime(time)+(data.table?' · Table '+data.table:''),''); }
+    else { _newResId=(await window._push(window._ref(window._db,`dining/${dk}`),data)).key; await logAudit('create','Dining: '+name+' · '+guests+'p · '+displayTime(time)+(data.table?' · Table '+data.table:''),''); }
     closeModal();
+    if (_newResId) ecAfterSave('dining', dk, _newResId, data);
   } catch(e) { showErr('Firebase error: '+e.message); }
 }
 
@@ -6413,10 +6482,10 @@ async function syncToSheet() {
 }
 
 /* ── LOGIN & ACCESS MODE ── */
-const STAFF_PIN_HASH    ='8e57858ab42fef1ee804b572421beb315e9fb3bd562f10f2f1c9ccf0384e8d99'; // 1599 — staff
-const MANAGER_PIN_HASH_A='ed6757a399e37c0d2187b60c621deb5b4a152dc0a933a4d6135940ddc383f56b'; // g14022603
-const MANAGER_PIN_HASH_B='0bc0cfbf5519843daa9883b48fc41cc40a56ae51cc0b8f473084e31324cd6f18'; // nathanongame
-const BYPASS_LOCKOUT_HASH='168e204ed507530307d8ad02e65708a126e58979d0251b04e64b62100c6539cd'; // Funorange34 — bypass lockout only
+const STAFF_PIN_HASH    ='8e57858ab42fef1ee804b572421beb315e9fb3bd562f10f2f1c9ccf0384e8d99'; // staff
+const MANAGER_PIN_HASH_A='ed6757a399e37c0d2187b60c621deb5b4a152dc0a933a4d6135940ddc383f56b'; // manager A
+const MANAGER_PIN_HASH_B='0bc0cfbf5519843daa9883b48fc41cc40a56ae51cc0b8f473084e31324cd6f18'; // manager B
+const BYPASS_LOCKOUT_HASH='168e204ed507530307d8ad02e65708a126e58979d0251b04e64b62100c6539cd'; // bypass lockout only
 
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_LOCKOUT_MS   = 60 * 1000; // 1 minute
@@ -6521,7 +6590,7 @@ async function submitPin() {
   }
 
   // Check valid passwords
-  document.body.classList.remove('ios-mode','ios-classic'); // reset; 1599 then opens in iOS (pill switches to classic)
+  document.body.classList.remove('ios-mode','ios-classic'); // reset; staff then opens in iOS (pill switches to classic)
   if (h === MANAGER_PIN_HASH_A || h === MANAGER_PIN_HASH_B) {
     clearLockState(); // successful login resets counter
     enterManagerMode();
@@ -6962,9 +7031,9 @@ window._preloadAllReservations = preloadAllReservations;
 
 </script>
 
-<!-- ════ iOS MODE SCRIPT (1599 via the view pill) ════
+<!-- ════ iOS MODE SCRIPT (staff via the view pill) ════
      Kept in its own <script> tag on purpose: if anything in here ever throws,
-     the main tracker script above keeps working for 1599 / manager.
+     the main tracker script above keeps working for staff / manager.
      This block only READS app state and CALLS existing functions:
      booking steps, overrides, passwords, edits, confirm, chef removal and
      the daily sheet all run through the exact same code as staff mode. -->
@@ -7327,7 +7396,7 @@ window._preloadAllReservations = preloadAllReservations;
       .observe(document.body, { childList:true, subtree:true });
   })();
 
-  /* ── MODE SWITCH (1599 ⇄ iOS) + USAGE TALLY ──
+  /* ── MODE SWITCH (staff ⇄ iOS) + USAGE TALLY ──
      Switching only flips the look. Both sides are appMode 'staff' with the same
      permissions, data listeners and save functions, so nothing restarts. */
   function usage(ev, extra){
@@ -7357,6 +7426,7 @@ window._preloadAllReservations = preloadAllReservations;
     if (v('iosDName') !== null) h.name = v('iosDName').trim();
     if (v('iosDPhone') !== null) h.phone = v('iosDPhone').trim();
     if (v('iosDNotes') !== null) h.notes = v('iosDNotes');
+    if (v('iosDEmail') !== null) h.email = v('iosDEmail').trim();
     delete h.calMonth; return h;
   }
   function handToClassic(h){
@@ -7370,6 +7440,8 @@ window._preloadAllReservations = preloadAllReservations;
       if (h.phone) $('dPhone').value = h.phone;
       const notes = [h.noteTag, (h.notes||'').trim()].filter(Boolean).join(': ');
       if (notes) $('dNotes').value = notes;
+      if (h.email && $('dEmail')) $('dEmail').value = h.email;
+      if (h.seat && $('dSeat')) ecPickSeat(document.querySelector('#dSeat [data-s="' + h.seat + '"]'));
       return;
     }
     if (typeof window.switchTab==='function') window.switchTab('hibachi');
@@ -7385,11 +7457,11 @@ window._preloadAllReservations = preloadAllReservations;
     const btn = document.querySelector('#modalBody .btn-gold'), on = btn && btn.getAttribute('onclick') || '';
     if (!$('dName') || !/saveDining\('[^']*',''\)/.test(on)) return false;        // only a NEW dining booking, never an edit
     const party = parseInt($('dGuests').value,10) || null, time = $('dTime').dataset.touched ? $('dTime').value : null;
-    const name = $('dName').value.trim(), phone = $('dPhone').value.trim(), notes = $('dNotes').value;
+    const name = $('dName').value.trim(), phone = $('dPhone').value.trim(), notes = $('dNotes').value, email = $('dEmail') ? $('dEmail').value.trim() : '', seat = $('dSeat') ? ecSeatOf('dSeat') : '';
     const step = !party ? 1 : !time ? 2 : !name ? 3 : 4;
     closeModal();
     switchTab('dining');
-    openBookWith({ kind:'dining', party, time, name, phone, notes, step });
+    openBookWith({ kind:'dining', party, time, name, phone, notes, email, seat, step });
     return true;
   }
   window.iosModeSwitch = function(to){
@@ -7450,7 +7522,7 @@ window._preloadAllReservations = preloadAllReservations;
       return r;
     };
   }
-  // 1599 sign-in / page load lands in classic → count an "open"
+  // staff sign-in / page load lands in classic → count an "open"
   if (typeof enterStaffMode === 'function') {
     const origS = enterStaffMode;
     window.enterStaffMode = enterStaffMode = function(){
@@ -7459,7 +7531,7 @@ window._preloadAllReservations = preloadAllReservations;
       return r;
     };
   }
-  // a finished stepped booking (1599, either view) → count which screen it came from
+  // a finished stepped booking (staff, either view) → count which screen it came from
   if (typeof srSave === 'function') {
     const origSave = srSave;
     window.srSave = srSave = async function(){
@@ -7643,14 +7715,14 @@ window._preloadAllReservations = preloadAllReservations;
   function closeBook(){ $('iosScrim').classList.remove('on'); $('iosBook').classList.remove('on'); document.body.style.overflow=''; S.book=null; }
   function renderBook(){
     const B = S.book; if (!B) return;
-    const steps = B.kind==='dining' ? ['date','party','dtime','dname','dphone','dnotes'] : ['date','party','time'];
+    const steps = B.kind==='dining' ? ['date','party','dtime','dname','dphone','dnotes'].concat(ecEnabled()?['demail']:[]) : ['date','party','time'];
     const total = B.kind==='dining' ? steps.length : steps.length+1; // hibachi continues in the tracker's own steps
     $('iosBProg').style.width = ((B.step+1)/total*100)+'%';
     $('iosBCount').textContent = (B.kind==='dining' ? 'Dining, ' : '') + `Step ${B.step+1} of ${total}`;
     $('iosBBack').innerHTML = B.step>0 ? '<svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Back' : '';
     const body = $('iosBBody');
     body.className = 'i-sbody ' + (B.dir==='back' ? 'i-back' : 'i-in'); void body.offsetWidth; body.scrollTop = 0;
-    ({date:stepDate, party:stepParty, time:stepTime, dtime:stepDTime, dname:stepDName, dphone:stepDPhone, dnotes:stepDNotes})[steps[B.step]](body);
+    ({date:stepDate, party:stepParty, time:stepTime, dtime:stepDTime, dname:stepDName, dphone:stepDPhone, dnotes:stepDNotes, demail:stepDEmail})[steps[B.step]](body);
   }
   function go(step, dir){ S.book.step = step; S.book.dir = dir||'in'; renderBook(); }
 
@@ -7778,14 +7850,15 @@ window._preloadAllReservations = preloadAllReservations;
     setTimeout(()=>inp.focus(), 340);
   }
   function stepDNotes(el){
-    const B = S.book, tags = ['Allergy','Birthday','Anniversary','High chair','Window'];
+    const B = S.book, mail = ecEnabled(), tags = ['Allergy','Birthday','Anniversary','High chair'].concat(mail?[]:['Window']);
     const sdk = dateKey(currentDate), sdDay = specialDiningDay(sdk);
     const needTbl = inFcfsWindow(sdk, B.time);
     if (needTbl && B.table && B.table!=='OTHER' && !fcfsOpen(sdk,null).includes(B.table)) B.table = '';
     const tblHtml = needTbl ? `<div class="i-q" style="margin-top:4px">Pick a table</div><div class="i-hint">First come, first serve from 3:30 to 6:00</div><div id="iosDTblWrap" style="margin-bottom:14px"></div>` : '';
     el.innerHTML = `${tblHtml}<div class="i-q">Any notes?</div>${dSum()}<div class="i-chips">${tags.map(t=>`<button type="button" class="i-chip${B.noteTag===t?' sel':''}" data-t="${t}">${t}</button>`).join('')}</div>
-      <div class="i-field"><textarea id="iosDNotes" placeholder="Allergies, preferences…">${esc(B.notes)}</textarea></div><div class="i-err" id="iosDErr"></div>
-      <button type="button" class="i-btn" id="iosDSave">Book table</button>`;
+      ${mail?'<div class="i-hint">Seating request</div>'+ecSeatRow('iosDSeat',B.seat):''}<div class="i-field"><textarea id="iosDNotes" placeholder="Allergies, preferences…">${esc(B.notes)}</textarea></div><div class="i-err" id="iosDErr"></div>
+      ${mail?'<div class="i-hint">If they want an email, the guest will read this.</div>':''}<button type="button" class="i-btn" id="iosDSave">${mail?'Continue':'Book table'}</button>`;
+    if (mail) $('iosDSeat').addEventListener('click', () => { B.seat = ecSeatOf('iosDSeat'); });
     el.querySelectorAll('.i-chip').forEach(c => c.onclick = () => { B.noteTag = B.noteTag===c.dataset.t ? '' : c.dataset.t; el.querySelectorAll('.i-chip').forEach(x=>x.classList.toggle('sel', x.dataset.t===B.noteTag)); });
     $('iosDNotes').oninput = e => { B.notes = e.target.value; };
     if (needTbl) {
@@ -7798,7 +7871,27 @@ window._preloadAllReservations = preloadAllReservations;
       };
       draw();
     }
-    $('iosDSave').onclick = () => safe(saveDiningIos);
+    $('iosDSave').onclick = () => {
+      if (!mail) return safe(saveDiningIos);
+      const tErr = needTbl ? fcfsValidate(sdk, B.time, normTable(B.table), null) : '';
+      if (tErr) { $('iosDErr').textContent = tErr; return; }
+      go(6,'in');
+    };
+  }
+  function stepDEmail(el){
+    const B = S.book, notes = ecSeatNotes([B.noteTag, (B.notes||'').trim()].filter(Boolean).join(': '), B.seat);
+    el.innerHTML = `<div class="i-q">Email confirmation?</div><div class="i-field"><input id="iosDEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" aria-label="Guest email" placeholder="Guest email, or leave blank" value="${esc(B.email||'')}"></div>`
+      + ecPreview('dining', dateKey(currentDate), { name:B.name, guests:B.party, time:B.time, phone:B.phone, notes, seatPref:B.seat })
+      + `<div class="i-err" id="iosDErr" role="alert"></div><button type="button" class="i-btn" id="iosDSave">${ecBtnLabel(B.email)}</button>`;
+    const inp = $('iosDEmail'), nx = () => {
+      B.email = inp.value.trim();
+      if (B.email && !ecValid(B.email)) { $('iosDErr').textContent = 'Check the email address, or clear it to book without one.'; return; }
+      safe(saveDiningIos);
+    };
+    inp.oninput = () => { B.email = inp.value.trim(); $('iosDSave').textContent = ecBtnLabel(B.email); $('iosDErr').textContent = ''; };
+    inp.onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); nx(); } };
+    $('iosDSave').onclick = nx;
+    setTimeout(()=>inp.focus(), 340);
   }
   // Fills the tracker's own dining form invisibly and calls saveDining(), so the write is identical to the classic screen.
   async function saveDiningIos(){
@@ -7813,6 +7906,8 @@ window._preloadAllReservations = preloadAllReservations;
       openDiningModal(null);
       $('dName').value = B.name; $('dGuests').value = B.party; $('dTime').value = B.time;
       $('dPhone').value = B.phone || ''; $('dNotes').value = notes;
+      if ($('dEmail')) $('dEmail').value = B.email || '';
+      if ($('dSeat')) ecPickSeat(document.querySelector('#dSeat [data-s="' + (B.seat||'') + '"]'));
       if ($('dTable')) $('dTable').value = inFcfsWindow(dk,B.time) ? (B.table || '') : '';
       await saveDining(dk, '');
     } finally { document.body.classList.remove('i-silent'); }
@@ -7912,7 +8007,7 @@ window._preloadAllReservations = preloadAllReservations;
       + item('history','History','Opens the classic history screen')
       + item('classic','Switch to classic view','Same account, original screens')
       + `</div><div class="i-list">${item('signout','Sign out','', 'danger')}</div>`
-      + `<div class="i-sechead">iOS vs classic (1599) usage</div><div class="i-list" id="iosUsage"><div class="i-item"><div class="main t2">Loading…</div></div></div>`;
+      + `<div class="i-sechead">iOS vs classic usage (staff)</div><div class="i-list" id="iosUsage"><div class="i-item"><div class="main t2">Loading…</div></div></div>`;
     safe(renderUsage);
   }
   function moreAction(act){
@@ -8005,6 +8100,7 @@ window._preloadAllReservations = preloadAllReservations;
     name:['#007AFF','<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="7" r="3.6"/><path d="M3.2 17c.6-3.6 3.3-5.8 6.8-5.8s6.2 2.2 6.8 5.8z"/></svg>'],
     phone:['#34C759','<svg viewBox="0 0 20 20" fill="currentColor"><path d="M6.2 2.8 8 6.6c.2.5.1 1-.3 1.4l-1.2 1.1a9.6 9.6 0 0 0 4.4 4.4l1.1-1.2c.4-.4.9-.5 1.4-.3l3.8 1.8c.5.2.7.8.5 1.3-.7 1.7-2.2 2.6-4 2.3C8.2 16.6 3.4 11.8 2.6 6.3c-.3-1.8.6-3.3 2.3-4 .5-.2 1.1 0 1.3.5z"/></svg>'],
     card:['#5856D6','<svg viewBox="0 0 20 20"><rect x="2.2" y="4.5" width="15.6" height="11" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M2.2 8.3h15.6" stroke="currentColor" stroke-width="2.6"/></svg>'],
+    email:['#32ADE6','<svg viewBox="0 0 20 20"><rect x="2.2" y="4.5" width="15.6" height="11" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m3 6 7 5.2L17 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'],
     note:['#FFCC00','<svg viewBox="0 0 20 20"><path d="M4 2.8h8l4 4v10.4H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 10.5h6M7 13.8h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>']
   };
   function decorateEdit(){
@@ -8012,7 +8108,7 @@ window._preloadAllReservations = preloadAllReservations;
     const ios = active();
     body.querySelectorAll('.edit-opt').forEach(b => {
       const ic = b.querySelector('.edit-opt-icon'); if (!ic) return;
-      const f = ((b.getAttribute('onclick')||'').match(/openEditField\('([^']+)'\)/)||[])[1];
+      const f = /ecOpen\(/.test(b.getAttribute('onclick')||'') ? 'email' : ((b.getAttribute('onclick')||'').match(/openEditField\('([^']+)'\)/)||[])[1];
       if (ic.dataset.orig === undefined) ic.dataset.orig = ic.innerHTML;
       const t = EDIT_TILE[f];
       if (ios && t) { ic.innerHTML = t[1]; ic.style.background = t[0]; }
@@ -8036,7 +8132,7 @@ window._preloadAllReservations = preloadAllReservations;
     const put = (id, v) => { const el = $(id); if (el && !el.value && v !== undefined && v !== null && v !== '' && v !== 0) el.value = v; };
     put('srGuests', _sr.guests); put('srName', _sr.name); put('srPhone', _sr.phone);
     put('srCard', _sr.card); put('srExpiry', _sr.expiry); put('srInitials', _sr.initials);
-    put('srNoteText', _sr.noteText);
+    put('srNoteText', _sr.noteText); put('srEmail', _sr.email);
     const nt = $('srNoteType'); if (nt && !nt.value && _sr.noteType) nt.value = _sr.noteType;
   }
 
@@ -8073,7 +8169,7 @@ window._preloadAllReservations = preloadAllReservations;
     if (body && window.MutationObserver) new MutationObserver(() => { safe(prefillSteps); safe(decorateModal); safe(decorateEdit); }).observe(body, {childList:true});
   })();
 
-  /* ── entry point: 1599 sign-in opens here (iOS first) ── */
+  /* ── entry point: staff sign-in opens here (iOS first) ── */
   if (typeof enterGuestMode === 'function') {
     const origG = enterGuestMode;
     window.enterGuestMode = enterGuestMode = function(){ document.body.classList.remove('ios-mode','ios-classic'); return origG.apply(this, arguments); };
@@ -8082,10 +8178,185 @@ window._preloadAllReservations = preloadAllReservations;
     setTimeout(() => usage('open'), 0);
     document.body.classList.add('ios-mode');
     document.body.classList.remove('ios-classic');
-    enterStaffMode();           // identical to 1599: appMode='staff', startApp(), same permissions
+    enterStaffMode();           // identical to the staff login: appMode='staff', startApp(), same permissions
     safe(bind);
     safe(()=>switchTab('today'));
   };
+})();
+</script>
+
+<!-- ════ EMAIL CONFIRMATION: last step of every new booking (both views) ════ -->
+<style>
+#ecWrap { position:fixed; inset:0; z-index:1200; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.5); }
+#ecWrap.on { display:flex; }
+#ecBox { width:min(420px,100%); max-height:100%; overflow:auto; background:var(--bg2); color:var(--text); border:1px solid var(--border); border-radius:16px; padding:20px; font-family:var(--sans); }
+body.ios-mode #ecBox { background:var(--i-card); border:0; }
+#ecBox h3 { margin:0 0 4px; font-size:20px; font-weight:700; line-height:1.25; }
+#ecBox .ec-sub { font-size:15px; line-height:1.45; color:var(--text2); margin-bottom:16px; }
+#ecBox label, #ecBox .ec-lbl { display:block; font-size:14px; color:var(--text2); margin-bottom:6px; }
+#ecBox input { width:100%; box-sizing:border-box; padding:13px; font-size:17px; font-family:var(--sans); color:var(--text); background:var(--bg3); border:1px solid var(--border); border-radius:12px; margin-bottom:6px; }
+#ecBox .ec-hint { font-size:14px; color:var(--text2); margin-bottom:14px; }
+#ecBox .ec-err { font-size:15px; font-weight:600; color:#e5484d; margin-bottom:10px; }
+#ecBox .ec-err:empty { display:none; }
+#ecBox .ec-row { display:flex; gap:10px; }
+#ecBox button { flex:1; min-height:50px; border-radius:12px; font-family:var(--sans); font-size:17px; font-weight:600; cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--text); }
+#ecBox button.main { background:#B8232B; border-color:#B8232B; color:#fff; }
+#ecBox button:disabled { opacity:.55; }
+#ecToast { position:fixed; z-index:1210; left:50%; top:calc(58px + env(safe-area-inset-top,0px)); transform:translateX(-50%); width:max-content; max-width:min(420px,calc(100% - 32px)); box-sizing:border-box; display:none; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; background:#2b2b2d; color:#fff; font:500 15px/1.35 var(--sans); box-shadow:0 6px 24px rgba(0,0,0,.3); overflow-wrap:anywhere; pointer-events:none; }
+#ecToast.bad { pointer-events:auto; }
+#ecToast.on { display:flex; }
+#ecToast.bad { background:#B8232B; }
+#ecToast button { flex:0 0 auto; min-height:40px; padding:0 12px; border-radius:9px; border:1px solid rgba(255,255,255,.6); background:transparent; color:#fff; font:600 15px var(--sans); cursor:pointer; }
+.ec-prev { background:var(--bg3); border:1px solid var(--border2); border-radius:12px; padding:13px 14px; margin:4px 0 14px; font-family:var(--sans); font-size:15px; line-height:1.5; color:var(--text); overflow-wrap:anywhere; }
+.ec-prev .h { font-size:14px; color:var(--text2); margin-bottom:4px; }
+.ec-prev .n { border-top:1px solid var(--border2); margin-top:9px; padding-top:9px; }
+body.ios-mode .ec-prev { background:var(--i-card); border:0; }
+.ec-seatrow { display:flex; gap:8px; margin-bottom:14px; }
+.ec-seatrow button { flex:1; min-height:44px; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--text); font-family:var(--sans); font-size:15px; font-weight:500; cursor:pointer; }
+body.ios-mode .ec-seatrow button { background:var(--i-card) !important; border-radius:12px !important; font-size:15px !important; }
+.ec-seatrow button.sel { border-color:#B8232B; box-shadow:inset 0 0 0 1px #B8232B; }
+</style>
+<div id="ecToast" role="status" aria-live="polite"></div>
+<div id="ecWrap" role="dialog" aria-modal="true" aria-labelledby="ecTitle"><div id="ecBox"></div></div>
+<script>
+(function(){
+  /* Paste the email script's web app link between the quotes.
+     While it is empty, the tracker works exactly as before and never asks about email. */
+  const EMAIL_SCRIPT_URL = '';
+
+  const $ = id => document.getElementById(id);
+  const on = () => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(EMAIL_SCRIPT_URL);
+  const validEmail = v => v.length <= 254 && /^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[A-Za-z]{2,}$/.test(v);
+  let C = null;                          // the booking being asked about
+
+  const path = f => window._ref(window._db, (C.kind==='dining' ? 'dining' : 'reservations') + '/' + C.dk + '/' + C.id + '/' + f);
+  const put = async (f, v) => { await window._set(path(f), v); C.r[f] = v; };
+
+  function close(){ $('ecWrap').classList.remove('on'); C = null; }
+
+  /* ---- what the guest will read (kept in step with the email script) ---- */
+  const NOTE = { allergy:'Allergy', restriction:'Dietary restriction', chef:'Chef request', table:'Table request', other:'' };
+  const requestText = (kind, r) => {
+    if (kind==='dining') return String(r.notes||'').split(' · ').filter(x => x && x !== r.seatPref + ' requested').join(' · ');
+    const t = String(r.noteText||'').trim(), l = NOTE[r.noteType]||'';
+    return l && t ? l + ': ' + t : t || l;
+  };
+  window.ecPreview = function(kind, dk, r){
+    const [y,m,d] = dk.split('-').map(Number), [h,mi] = String((kind==='dining' ? r.time : r.slot)||'0:00').split(':').map(Number);
+    const line = new Date(y, m-1, d).toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' }) + ' at ' + (h%12||12) + ':' + String(mi).padStart(2,'0') + (h>=12 ? ' PM' : ' AM');
+    const seat = kind==='dining' ? 'Dining Hall' + (r.seatPref ? ' (' + r.seatPref + ' requested)' : '') : 'Hibachi (Front of Grill &amp; Chef)';
+    return '<div class="ec-prev"><div class="h">Read back to the guest (the email says the same)</div><b>' + escHtml(line) + '</b><br>' + escHtml(r.name||'Guest') + ', party of ' + escHtml(r.guests)
+      + '<br>' + seat + (r.phone ? '<br>' + escHtml(r.phone) : '') + '<div class="n">Requests: ' + escHtml(requestText(kind, r) || 'None') + '</div></div>';
+  };
+  window.ecValid = v => validEmail(String(v||'').trim());
+  window.ecBtnLabel = (v, pending) => !String(v||'').trim() ? 'Confirm, no email' : pending ? 'Confirm, email once approved' : 'Confirm and send email';
+  window.ecSeatRow = (id, seat) => '<div class="ec-seatrow" id="' + id + '">' + ['','Window','Room'].map(s => '<button type="button" data-s="' + s + '" class="' + (s===(seat||'') ? 'sel' : '') + '" aria-pressed="' + (s===(seat||'')) + '" onclick="ecPickSeat(this)">' + (s||'None') + '</button>').join('') + '</div>';
+  window.ecPickSeat = btn => btn.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('sel', x===btn); x.setAttribute('aria-pressed', x===btn); });
+  window.ecSeatOf = id => { const b = document.querySelector('#' + id + ' button.sel'); return b ? b.dataset.s : ''; };
+  // The seating request also goes in the booking's notes, so the floor sees it.
+  window.ecSeatNotes = function(notes, seat, old){
+    let parts = String(notes||'').split(' · ').filter(x => x && x !== old + ' requested');
+    if (seat && !parts.includes(seat + ' requested')) parts.push(seat + ' requested');
+    return parts.join(' · ');
+  };
+
+  /* ---- sending ---- */
+  let toastT = null;
+  function toast(msg, bad, retry){
+    const t = $('ecToast'); clearTimeout(toastT);
+    t.className = 'on' + (bad ? ' bad' : ''); t.textContent = '';
+    const s = document.createElement('span'); s.textContent = msg; t.appendChild(s);
+    if (retry) [['Fix', retry], ['Close', null]].forEach(([l, f]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.onclick = () => { t.className = ''; if (f) f(); }; t.appendChild(x); });
+    else toastT = setTimeout(() => { t.className = ''; }, 3000);      // a failure stays up until someone deals with it
+  }
+  async function send(kind, dk, id, to){
+    const base = (kind==='dining' ? 'dining' : 'reservations') + '/' + dk + '/' + id + '/';
+    const mark = async (f, v) => { try { if (!(await window._get(window._ref(window._db, base + 'guests'))).exists()) return; /* moved or deleted meanwhile */ await window._set(window._ref(window._db, base + f), v); } catch(e) { console.warn('email status not saved:', e && e.message); } };
+    try {
+      let res;
+      const token = window._getIdToken ? await window._getIdToken() : null;
+      if (!token) throw { msg:'Sign in with Google again, then retry.' };
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
+      try {
+        const resp = await fetch(EMAIL_SCRIPT_URL, { method:'POST', headers:{ 'Content-Type':'text/plain' }, signal:ctl.signal, keepalive:true,
+          body:JSON.stringify({ token, kind, date:dk, id, to }) });
+        res = await resp.json();
+      } finally { clearTimeout(timer); }
+      if (!res.ok) throw { msg:res.error || 'It didn’t send. Please try again.' };
+    } catch(e) {
+      await mark('emailFailedAt', Date.now());
+      throw { msg:(e && e.msg) || 'No answer from the email service. Tap Send to retry; it won’t send twice within 10 minutes.' };
+    }
+    await mark('emailSentAt', Date.now()); await mark('emailFailedAt', null);
+  }
+  // After a booking saves (or is approved): send quietly in the background. Staff carry on.
+  window.ecAfterSave = function(kind, dk, id, record){
+    if (!on() || !id || !record || !record.confirmEmail || dk < dateKey(new Date())) return;
+    const to = record.confirmEmail, who = record.name||'guest';
+    if (record.needsApproval) return toast('Saved. The email to ' + to + ' sends once a manager approves.');
+    toast('Booked. Sending the email…');
+    send(kind, dk, id, to).then(() => toast('Email sent to ' + to),
+      e => toast('The booking is saved, but the email to ' + who + ' didn’t send.', true, () => {
+        const live = ((kind==='dining' ? diningReservations : reservations)[dk]||{})[id] || record;
+        C = { kind, dk, id, r:Object.assign({}, live) }; form(); $('ecErr').textContent = e.msg; $('ecWrap').classList.add('on');
+      }));
+  };
+  // Open from an existing booking (send late, or again after a change).
+  window.ecOpen = function(kind, dk, id){
+    const r = ((kind==='dining' ? diningReservations : reservations)[dk]||{})[id];
+    if (!on() || !r) return;
+    C = { kind, dk, id, r:Object.assign({}, r) };
+    form(); $('ecWrap').classList.add('on');
+  };
+  window.ecEnabled = on;
+  window.ecStatus = function(r){
+    if (r.needsApproval) return r.confirmEmail ? 'Waiting for approval' : 'Not sent';
+    if (!r.emailSentAt) return r.emailFailedAt ? 'Failed' : 'Not sent';
+    if ((r.updatedAt||0) > r.emailSentAt) return 'Edited since sent';
+    return 'Sent ' + new Date(r.emailSentAt).toLocaleDateString('en-CA', { month:'short', day:'numeric' });
+  };
+  // Keep the email details when a full form rewrites the whole booking.
+  window.ecKeep = function(data, old){
+    if (old) ['confirmEmail','emailSentAt','emailFailedAt','seatPref'].forEach(f => { if (old[f] !== undefined && old[f] !== null) data[f] = old[f]; });
+    return data;
+  };
+
+  function form(){
+    const wait = !!C.r.needsApproval;
+    $('ecBox').innerHTML = '<h3 id="ecTitle">Email confirmation</h3>' + ecPreview(C.kind, C.dk, C.r)
+      + '<label for="ecEmail">Guest’s email</label>'
+      + '<input id="ecEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" placeholder="name@example.com" value="' + escHtml(C.r.confirmEmail||'') + '">'
+      + '<div class="ec-hint">Read it back to the guest letter by letter.</div>'
+      + '<div class="ec-err" id="ecErr" role="alert"></div>'
+      + '<div class="ec-row"><button type="button" id="ecNo">Cancel</button><button type="button" class="main" id="ecGo">' + (wait ? 'Save email' : 'Send') + '</button></div>';
+    $('ecNo').onclick = close; $('ecGo').onclick = submit;
+    $('ecEmail').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); submit(); } };
+    setTimeout(() => { if ($('ecEmail')) $('ecEmail').focus(); }, 80);
+  }
+
+  function done(title, msg){
+    $('ecBox').innerHTML = '<h3 id="ecTitle">' + title + '</h3><div class="ec-sub">' + msg + '</div><div class="ec-row"><button type="button" class="main" id="ecNo">Done</button></div>';
+    $('ecNo').onclick = close; $('ecNo').focus();
+  }
+
+  async function submit(){
+    const go = $('ecGo'), no = $('ecNo'), err = $('ecErr'), to = $('ecEmail').value.trim();
+    if (!go || go.disabled) return;
+    err.textContent = '';
+    if (!validEmail(to)) { err.textContent = 'Check the email address.'; $('ecEmail').focus(); return; }
+    const wait = !!C.r.needsApproval;
+    go.disabled = no.disabled = true; go.textContent = wait ? 'Saving…' : 'Sending…';
+    try {
+      if (C.r.confirmEmail !== to) await put('confirmEmail', to);
+      if (wait) return done('Email saved', 'It goes to ' + escHtml(to) + ' when a manager approves the booking.');
+      await send(C.kind, C.dk, C.id, to);
+      done('Email sent', 'Sent to ' + escHtml(to) + '. If the guest doesn’t see it, ask them to check junk mail.');
+    } catch(e) {
+      err.textContent = (e && e.msg) || 'Couldn’t save: ' + ((e && e.message) || 'database error');
+      go.disabled = no.disabled = false; go.textContent = wait ? 'Save email' : 'Send';
+      no.textContent = 'Close';
+    }
+  }
 })();
 </script>
 
