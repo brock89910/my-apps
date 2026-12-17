@@ -1758,6 +1758,88 @@ body.ios-mode .appr-sub, body.ios-mode .appr-weekend, body.ios-mode .appr-hint {
 body.ios-mode .appr-list, body.ios-mode .appr-script { color:var(--i-label); }
 body.ios-mode .appr-script { background:var(--i-fill); }
 
+
+/* ══════════════════════════════════════════════
+   CLASSIC VIEW MARGINS — same centred 640px column as the iOS view
+   ══════════════════════════════════════════════ */
+#app { max-width:640px; margin-left:auto; margin-right:auto; position:relative; }
+@media (min-width:700px){
+  /* on tablets, let the hibachi list reach 20px into the right margin so slot bookmarks can stick out like paper ones */
+  #hibachiScroll { margin-right:-20px; padding-right:20px; }
+}
+
+/* ══════════════════════════════════════════════
+   SLOT NOTES — right-edge pull tab + colour bookmarks on time slots
+   Stored at slotNotes/{date}/{id} = {slot,color,text,by,ts,editedTs}
+   ══════════════════════════════════════════════ */
+.sn-marks { position:absolute; top:0; right:-17px; display:flex; gap:2px; z-index:3; cursor:pointer; padding:0 1px 6px; }
+.sn-mark { width:5px; height:30px; border-radius:1px 1px 0 0; clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
+.sn-mark.red   { background:#e5484d; } .sn-mark.amber { background:#f5a524; }
+.sn-mark.blue  { background:#3b82f6; } .sn-mark.green { background:#30a46c; }
+.time-block { position:relative; }
+.i-shead { position:relative; }
+.i-shead .sn-marks { right:-24px; top:-4px; }
+@media (max-width:699px){
+  .sn-marks, .i-shead .sn-marks { right:2px; }
+}
+.i-trow.sn-has { box-shadow:inset -4px 0 0 var(--sn-c); }
+
+#snHandle { position:fixed; right:0; top:50%; transform:translateY(-50%); z-index:190; display:none;
+  flex-direction:column; align-items:center; gap:7px; width:26px; padding:12px 0 10px; border-radius:10px 0 0 10px; cursor:pointer;
+  background:var(--bg3); border:1px solid var(--border); border-right:0; box-shadow:-2px 2px 12px rgba(0,0,0,.25); color:var(--text2);
+  -webkit-tap-highlight-color:transparent; touch-action:none; }
+body.staff-mode:not(.guest-mode).sn-ready #snHandle { display:flex; }
+body.sn-open #snHandle, body.sn-open #modePill { display:none !important; }
+#snHandle .sn-grip { width:3px; height:18px; border-radius:2px; background:var(--text3); opacity:.6; }
+#snHandle .sn-lbl { writing-mode:vertical-rl; transform:rotate(180deg); font:600 11px/1 var(--sans); letter-spacing:.14em; }
+#snHandle .sn-count { min-width:18px; height:18px; border-radius:9px; background:#e5484d; color:#fff; font:700 11px/18px var(--sans); text-align:center; padding:0 4px; }
+#snHandle .sn-count:empty { display:none; }
+#snHandle .sn-ticks { display:flex; flex-direction:column; gap:3px; }
+#snHandle .sn-ticks i { display:block; width:12px; height:3px; border-radius:2px; }
+
+#snBackdrop { position:fixed; inset:0; z-index:1040; background:rgba(0,0,0,.3); opacity:0; pointer-events:none; transition:opacity .22s; }
+body.sn-open #snBackdrop { opacity:1; pointer-events:auto; }
+#snPanel { position:fixed; top:0; right:0; bottom:0; width:min(380px,88vw); z-index:1050; display:flex; flex-direction:column;
+  background:var(--bg2); color:var(--text); border-left:1px solid var(--border); box-shadow:-8px 0 30px rgba(0,0,0,.3);
+  transform:translateX(105%); transition:transform .28s cubic-bezier(.32,.72,0,1); font-family:var(--sans); }
+body.sn-open #snPanel { transform:none; }
+.sn-head { display:flex; align-items:center; justify-content:space-between; padding:calc(14px + env(safe-area-inset-top,0px)) 16px 10px; border-bottom:1px solid var(--border2); }
+.sn-head b { display:block; font-size:19px; font-weight:700; }
+.sn-head span { font-size:13px; color:var(--text3); }
+.sn-x { width:32px; height:32px; border-radius:50%; border:0; background:var(--lift); color:var(--text2); font-size:14px; cursor:pointer; }
+.sn-body { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 14px 40px; }
+.sn-compose { background:var(--bg3); border:1px solid var(--border2); border-radius:12px; padding:10px; margin-bottom:16px; }
+.sn-compose.editing { border-color:var(--gold); }
+.sn-r { display:flex; gap:8px; margin-bottom:8px; }
+.sn-compose select, .sn-compose input, .sn-compose textarea { font:400 15px/1.3 var(--sans); color:var(--text); background:var(--bg2);
+  border:1px solid var(--border2); border-radius:8px; padding:8px 10px; outline:none; }
+.sn-compose select { flex:1; }
+.sn-compose input { width:74px; text-transform:uppercase; text-align:center; }
+.sn-compose textarea { width:100%; min-height:64px; resize:vertical; display:block; }
+.sn-colors { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+.sn-c { display:flex; align-items:center; gap:5px; border:1px solid var(--border2); background:transparent; color:var(--text2);
+  border-radius:14px; padding:4px 10px 4px 7px; font:500 12px/1 var(--sans); cursor:pointer; }
+.sn-c i { width:10px; height:10px; border-radius:3px; display:block; }
+.sn-c.on { background:var(--lift); color:var(--text); border-color:var(--text3); }
+.sn-act { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+.sn-btn { border:0; border-radius:8px; padding:8px 14px; font:600 14px/1 var(--sans); cursor:pointer; background:var(--gold); color:#fff; }
+body:not(.ios-mode) .sn-btn { color:#0e0d0c; }
+.sn-btn.ghost { background:transparent; color:var(--text3); }
+.sn-sec { margin-bottom:14px; scroll-margin-top:10px; }
+.sn-sec.flash { animation:snFlash 1.2s ease; border-radius:10px; }
+@keyframes snFlash { 0%,40% { background:var(--lift); } 100% { background:transparent; } }
+.sn-sech { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; font-weight:700; color:var(--text2); padding:0 2px 6px; }
+.sn-sech button { border:0; background:none; color:var(--gold); font:600 12px var(--sans); cursor:pointer; }
+.sn-note { position:relative; background:var(--bg3); border-radius:10px; padding:9px 10px 8px 14px; margin-bottom:6px; overflow:hidden; }
+.sn-note::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--sn-c); }
+.sn-note p { font-size:15px; line-height:1.35; white-space:pre-wrap; word-wrap:break-word; }
+.sn-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:5px; font-size:12px; color:var(--text3); }
+.sn-meta .tag { color:var(--sn-c); font-weight:700; }
+.sn-meta button { border:0; background:none; color:var(--text3); font:500 12px var(--sans); cursor:pointer; padding:2px 4px; }
+.sn-meta button.del.arm { color:#e5484d; font-weight:700; }
+.sn-empty { text-align:center; color:var(--text3); font-size:14px; padding:24px 10px; line-height:1.5; }
+.sn-err { color:#e5484d; font-size:13px; margin-top:6px; }
+.sn-err:empty { display:none; }
 </style>
 </head>
 <body>
@@ -2728,6 +2810,7 @@ function subscribeToDate() {
   fbCapsListener=window._onValue(window._ref(window._db,`slotCaps/${key}`), snap=>{
     slotCaps[key]=snap.val()||{}; scheduleRender();
   });
+  if (typeof window.snSubscribe === 'function') window.snSubscribe(key);
   const mk=key.slice(0,7);
   if (fbHistoryListener) fbHistoryListener();
   fbHistoryListener=window._onValue(window._ref(window._db,`auditlog/${mk}`), snap=>{
@@ -3874,6 +3957,7 @@ function renderTimeSlots() {
     }
 
     block.appendChild(head);
+    if (!isGuest && typeof snMarksHTML==='function') block.insertAdjacentHTML('beforeend', snMarksHTML(key, slot));
     const listDiv=document.createElement('div');
     listDiv.className='slot-res-list';
     if (!allRecs.length) {
@@ -6989,7 +7073,8 @@ window._preloadAllReservations = preloadAllReservations;
         else body = gs.map(g => `<span class="i-gline${g.over?' bad':''}"><span class="i-gn">G${g.nums.join('+')}</span>${psText(g)}</span>`).join('');
         const caps = capsHTML(st, gs) + (st.secondary && !st.blocked ? '<span class="i-cap">Off-peak</span>' : '');
         const cls = (gs.length?'':' zero') + (st.hasDouble?' double':'') + (st.secondary?' sec':'');
-        return `<button type="button" class="i-trow${cls}" data-newslot="${s}"><span class="i-tmcol"><span class="i-tm">${short(s)}</span>${caps}</span><span class="i-ps">${body}</span>${chev}</button>`;
+        const snc = window.snTopColor ? snTopColor(key, s) : '';
+        return `<button type="button" class="i-trow${cls}${snc?' sn-has':''}"${snc?` style="--sn-c:${snc}"`:''} data-newslot="${s}"><span class="i-tmcol"><span class="i-tm">${short(s)}</span>${caps}</span><span class="i-ps">${body}</span>${chev}</button>`;
       }).join('') + '</div>';
       return;
     }
@@ -6998,7 +7083,7 @@ window._preloadAllReservations = preloadAllReservations;
     const nowMins = new Date().getHours()*60 + new Date().getMinutes(), isToday = key===tk;
     box.innerHTML = booked.map(s => {
       const st = slotStatus(key, s), gs = grillGroups(key, s), tot = gs.reduce((a,g)=>a+g.load,0);
-      return `<div class="i-shead"><strong>${ampm(s)}</strong><span class="i-caps">${capsHTML(st, gs)}<span>${tot}p</span></span></div>`
+      return `<div class="i-shead">${window.snMarksHTML?snMarksHTML(key,s):''}<strong>${ampm(s)}</strong><span class="i-caps">${capsHTML(st, gs)}<span>${tot}p</span></span></div>`
         + `<div class="i-slot${st.hasDouble?' double':''}">` + gs.map(g =>
           `<div class="i-ghead${g.over?' bad':''}"><span>${grillName(g.nums)}</span><span>${g.double ? g.load+'p double' : g.load+' of '+g.limit}</span></div>`
           + `<div class="i-group">${g.members.map(r => rowHTML(r, key, s, isToday, nowMins, g.double)).join('')}</div>`).join('') + '</div>';
@@ -8001,6 +8086,211 @@ window._preloadAllReservations = preloadAllReservations;
     safe(bind);
     safe(()=>switchTab('today'));
   };
+})();
+</script>
+
+<!-- ════ SLOT NOTES: pull tab + drawer ════ -->
+<div id="snHandle" role="button" aria-label="Open slot notes"><span class="sn-grip"></span><span class="sn-ticks" id="snTicks"></span><span class="sn-lbl">NOTES</span><span class="sn-count" id="snCount"></span></div>
+<div id="snBackdrop"></div>
+<aside id="snPanel" aria-hidden="true">
+  <div class="sn-head"><div><b>Slot notes</b><span id="snDate"></span></div><button type="button" class="sn-x" id="snX" aria-label="Close">✕</button></div>
+  <div class="sn-body" id="snBody">
+    <div class="sn-compose" id="snCompose">
+      <div class="sn-r"><select id="snSlot" aria-label="Time slot"></select><input id="snBy" maxlength="4" placeholder="Init." aria-label="Your initials"></div>
+      <div class="sn-colors" id="snColors"></div>
+      <textarea id="snText" placeholder="e.g. 4 over at 7:30 — Sash can slide to 8:00 if needed"></textarea>
+      <div class="sn-err" id="snErr"></div>
+      <div class="sn-act"><button type="button" class="sn-btn ghost" id="snCancel" style="display:none">Cancel</button><button type="button" class="sn-btn" id="snSave">Add note</button></div>
+    </div>
+    <div id="snList"></div>
+  </div>
+</aside>
+<script>
+(function(){
+  const COLORS = [
+    { k:'red',   hex:'#e5484d', label:'Overbooked' },
+    { k:'amber', hex:'#f5a524', label:'Tight / watch' },
+    { k:'blue',  hex:'#3b82f6', label:'Info' },
+    { k:'green', hex:'#30a46c', label:'Sorted' }
+  ];
+  const RANK = { red:0, amber:1, blue:2, green:3 };
+  const hexOf = k => (COLORS.find(c => c.k===k) || COLORS[2]).hex;
+  const labelOf = k => (COLORS.find(c => c.k===k) || COLORS[2]).label;
+  const $ = id => document.getElementById(id);
+  const esc = s => (typeof escHtml==='function') ? escHtml(s) : String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const notes = {};               // dateKey -> { id: note }
+  let unsub = null, subKey = null, editId = null, color = 'red', armedDel = null;
+
+  function list(k, slot){
+    return Object.entries(notes[k] || {}).map(([id, n]) => ({ id, ...n }))
+      .filter(n => n && n.slot && (!slot || n.slot === slot))
+      .sort((a, b) => a.slot !== b.slot ? a.slot.localeCompare(b.slot) : (RANK[a.color]??9) - (RANK[b.color]??9) || (a.ts||0) - (b.ts||0));
+  }
+
+  // bookmarks for a slot (one ribbon per colour used, most urgent on the outside)
+  window.snMarksHTML = function(k, slot){
+    const cols = [...new Set(list(k, slot).map(n => n.color))].sort((a, b) => (RANK[b]??9) - (RANK[a]??9)).slice(-3);
+    if (!cols.length) return '';
+    const n = list(k, slot).length;
+    return `<span class="sn-marks" title="${n} note${n>1?'s':''}" onclick="event.stopPropagation();snOpen('${slot}')">`
+      + cols.map(c => `<i class="sn-mark ${c}"></i>`).join('') + '</span>';
+  };
+  window.snTopColor = function(k, slot){ const l = list(k, slot); return l.length ? hexOf(l[0].color) : ''; };
+
+  function rerenderSlots(){
+    try { if (typeof scheduleRender === 'function') scheduleRender(); } catch(e) {}
+    try { if (typeof window._iosRerender === 'function') window._iosRerender(); } catch(e) {}
+  }
+
+  window.snSubscribe = function(k){
+    if (!window._db || k === subKey) return;
+    if (unsub) { try { unsub(); } catch(e) {} }
+    subKey = k;
+    unsub = window._onValue(window._ref(window._db, `slotNotes/${k}`), snap => {
+      notes[k] = snap.val() || {};
+      paintHandle(); rerenderSlots();
+      if (document.body.classList.contains('sn-open')) paintList();
+    }, err => { console.warn('slotNotes listener:', err && err.message); });
+    document.body.classList.add('sn-ready');
+    paintHandle();
+  };
+
+  function curKey(){ return (typeof dateKey==='function' && typeof currentDate!=='undefined') ? dateKey(currentDate) : ''; }
+  function daySlots(){
+    try {
+      const dow = currentDate.getDay(), k = curKey();
+      return generateTimeSlots(dow, k).filter(s => getChefsAtTime(dow, timeToMinutes(s)) > 0);
+    } catch(e) { return []; }
+  }
+  const t12 = s => { try { const [h, m] = s.split(':').map(Number); return ((h%12)||12) + ':' + String(m).padStart(2,'0') + (h>=12?' PM':' AM'); } catch(e) { return s; } };
+
+  function paintHandle(){
+    const k = curKey(), l = list(k);
+    $('snCount').textContent = l.length ? l.length : '';
+    const cols = [...new Set(l.map(n => n.color))].sort((a, b) => (RANK[a]??9) - (RANK[b]??9));
+    $('snTicks').innerHTML = cols.map(c => `<i style="background:${hexOf(c)}"></i>`).join('');
+  }
+
+  function paintColors(){
+    $('snColors').innerHTML = COLORS.map(c => `<button type="button" class="sn-c${c.k===color?' on':''}" data-c="${c.k}"><i style="background:${c.hex}"></i>${c.label}</button>`).join('');
+  }
+
+  function paintSlotSelect(pref){
+    const sl = daySlots(), sel = $('snSlot');
+    let pick = pref && sl.includes(pref) ? pref : sel.value;
+    if (!sl.includes(pick)) {
+      const now = new Date(), isToday = curKey() === dateKey(now), nm = now.getHours()*60 + now.getMinutes();
+      pick = (isToday && sl.find(s => timeToMinutes(s) >= nm - 15)) || sl[0] || '';
+    }
+    sel.innerHTML = sl.map(s => `<option value="${s}">${t12(s)} (${list(curKey(), s).length})</option>`).join('');
+    sel.value = pick;
+  }
+
+  function paintList(){
+    const k = curKey(), l = list(k);
+    $('snDate').textContent = currentDate.toLocaleDateString('en-CA', { weekday:'long', month:'short', day:'numeric' });
+    if (!l.length) { $('snList').innerHTML = '<div class="sn-empty">No notes for this day yet.<br>Pick a time, a colour, and write what staff should know — e.g. which slot is over and how it gets fixed.</div>'; return; }
+    const by = {}; l.forEach(n => (by[n.slot] = by[n.slot] || []).push(n));
+    $('snList').innerHTML = Object.keys(by).sort().map(s => `<div class="sn-sec" data-slot="${s}"><div class="sn-sech"><span>${t12(s)}</span><button type="button" data-add="${s}">+ note</button></div>`
+      + by[s].map(n => {
+        const when = n.editedTs || n.ts ? new Date(n.editedTs || n.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+        return `<div class="sn-note" style="--sn-c:${hexOf(n.color)}"><p>${esc(n.text)}</p><div class="sn-meta"><span><span class="tag">${labelOf(n.color)}</span> · ${esc(n.by||'??')}${when?' · '+when:''}${n.editedTs?' (edited)':''}</span>`
+          + `<span><button type="button" data-edit="${n.id}">Edit</button><button type="button" class="del${armedDel===n.id?' arm':''}" data-del="${n.id}">${armedDel===n.id?'Tap to delete':'Delete'}</button></span></div></div>`;
+      }).join('') + '</div>').join('');
+  }
+
+  function resetComposer(){
+    editId = null; $('snText').value = ''; $('snErr').textContent = '';
+    $('snSave').textContent = 'Add note'; $('snCancel').style.display = 'none'; $('snCompose').classList.remove('editing');
+  }
+
+  window.snOpen = function(slot){
+    if (!document.body.classList.contains('sn-ready')) return;
+    resetComposer(); armedDel = null;
+    try { $('snBy').value = localStorage.getItem('snInitials') || ''; } catch(e) {}
+    paintColors(); paintSlotSelect(slot); paintList();
+    document.body.classList.add('sn-open'); $('snPanel').setAttribute('aria-hidden', 'false');
+    if (slot) requestAnimationFrame(() => {
+      const sec = document.querySelector(`#snList .sn-sec[data-slot="${slot}"]`);
+      if (sec) { sec.scrollIntoView({ block:'start', behavior:'smooth' }); sec.classList.remove('flash'); void sec.offsetWidth; sec.classList.add('flash'); }
+    });
+  };
+  window.snClose = function(){
+    document.body.classList.remove('sn-open'); $('snPanel').setAttribute('aria-hidden', 'true');
+    if (document.activeElement && $('snPanel').contains(document.activeElement)) document.activeElement.blur();
+  };
+
+  async function save(){
+    const k = curKey(), slot = $('snSlot').value, text = $('snText').value.trim(), by = $('snBy').value.trim().toUpperCase();
+    if (!slot) { $('snErr').textContent = 'No time slots on this day.'; return; }
+    if (!text) { $('snErr').textContent = 'Write the note first.'; $('snText').focus(); return; }
+    if (!by)   { $('snErr').textContent = 'Add your initials.'; $('snBy').focus(); return; }
+    try { localStorage.setItem('snInitials', by); } catch(e) {}
+    $('snSave').disabled = true;
+    try {
+      if (editId) {
+        const old = (notes[k] || {})[editId] || {};
+        await window._set(window._ref(window._db, `slotNotes/${k}/${editId}`), { ...old, slot, color, text, by: old.by || by, editedBy: by, editedTs: Date.now() });
+      } else {
+        await window._push(window._ref(window._db, `slotNotes/${k}`), { slot, color, text, by, ts: Date.now() });
+      }
+      try { if (typeof logAudit === 'function') logAudit(editId ? 'edit' : 'add', 'Slot note ' + t12(slot) + ' [' + labelOf(color) + ']: ' + text.slice(0, 80), by); } catch(e) {}
+      resetComposer(); paintSlotSelect(slot);
+    } catch(e) {
+      $('snErr').textContent = 'Couldn’t save — ' + ((e && e.message) || 'database error') + '. If it says permission denied, the Firebase rules need a slotNotes entry.';
+    } finally { $('snSave').disabled = false; }
+  }
+
+  async function del(id){
+    const k = curKey();
+    try { await window._remove(window._ref(window._db, `slotNotes/${k}/${id}`)); armedDel = null; if (editId === id) resetComposer(); }
+    catch(e) { $('snErr').textContent = 'Couldn’t delete — ' + ((e && e.message) || 'database error'); }
+  }
+
+  function wire(){
+    $('snX').onclick = snClose;
+    $('snBackdrop').onclick = snClose;
+    $('snSave').onclick = save;
+    $('snCancel').onclick = () => { resetComposer(); };
+    $('snColors').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; paintColors(); };
+    $('snList').onclick = e => {
+      const a = e.target.closest('[data-add]'), ed = e.target.closest('[data-edit]'), d = e.target.closest('[data-del]');
+      if (a) { resetComposer(); paintSlotSelect(a.dataset.add); $('snBody').scrollTo({ top:0, behavior:'smooth' }); $('snText').focus(); return; }
+      if (ed) {
+        const n = (notes[curKey()] || {})[ed.dataset.edit]; if (!n) return;
+        editId = ed.dataset.edit; color = n.color || 'blue'; paintColors(); paintSlotSelect(n.slot);
+        $('snText').value = n.text || ''; $('snSave').textContent = 'Save changes'; $('snCancel').style.display = '';
+        $('snCompose').classList.add('editing'); $('snBody').scrollTo({ top:0, behavior:'smooth' }); return;
+      }
+      if (d) {
+        if (armedDel === d.dataset.del) { del(armedDel); }
+        else { armedDel = d.dataset.del; paintList(); setTimeout(() => { if (armedDel === d.dataset.del) { armedDel = null; paintList(); } }, 3500); }
+      }
+    };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('sn-open')) snClose(); });
+
+    // pull tab: tap or drag left to open; swipe right on the drawer to close
+    const hd = $('snHandle'); let sx = null;
+    hd.addEventListener('pointerdown', e => { sx = e.clientX; });
+    hd.addEventListener('pointerup', e => { if (sx !== null) { snOpen(); sx = null; } });
+    const pn = $('snPanel'); let px = null, py = null;
+    pn.addEventListener('touchstart', e => { px = e.touches[0].clientX; py = e.touches[0].clientY; }, { passive:true });
+    pn.addEventListener('touchend', e => {
+      if (px === null) return; const dx = e.changedTouches[0].clientX - px, dy = e.changedTouches[0].clientY - py;
+      if (dx > 70 && Math.abs(dy) < 50) snClose(); px = null;
+    }, { passive:true });
+
+    // keep the handle count / drawer in step when the day changes
+    setInterval(() => {
+      const k = curKey();
+      if (k && window._db && k !== subKey) window.snSubscribe(k);
+      const login = document.getElementById('loginScreen');
+      const loggedIn = !login || login.style.display === 'none';
+      document.body.classList.toggle('sn-ready', loggedIn && !!subKey);
+      if (!loggedIn && document.body.classList.contains('sn-open')) snClose();
+    }, 1000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
 </script>
 </body>
