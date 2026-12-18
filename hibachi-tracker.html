@@ -4797,7 +4797,16 @@ function _srDateLabel() {
   return days[d.getDay()]+', '+months[d.getMonth()]+' '+d.getDate();
 }
 
-function _srHeader() {
+// Large date + time for the last page of a booking, so nobody books the wrong day.
+function bigDateHTML(time) {
+  const d = currentDate.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'});
+  let t='';
+  if (time) { const [h,m]=time.split(':').map(Number); t='<span class="bd-t">'+(h%12||12)+':'+String(m).padStart(2,'0')+(h>=12?' PM':' AM')+'</span>'; }
+  return '<div class="big-date"><span class="bd-d">'+d+'</span>'+t+'</div>';
+}
+
+function _srHeader(big) {
+  if (big) return '<div class="sr-big">'+bigDateHTML(_sr.slot)+(_sr.needsApproval?'<span class="appr-pill">Needs manager OK</span>':'')+'</div>';
   return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0 14px;border-bottom:1px solid var(--border2);margin-bottom:16px">'
     +'<div style="font-family:var(--serif);font-size:1.05rem;font-weight:700;color:var(--gold-light)">'+_srDateLabel()+'</div>'
     +'<div style="font-family:var(--mono);font-size:0.9rem;font-weight:600;color:var(--gold)">'+displayTime(_sr.slot)+'</div>'
@@ -4810,7 +4819,6 @@ function _srProgress(step) {
   const steps = _sr.needCard
     ? ['#','Name','Phone','Card','Exp','Init','Note']
     : ['#','Name','Phone','Init','Note'];
-  if (ecEnabled()) steps.push('Email');
   if (!_sr.needCard && step>3) step-=2;   // no card steps
   return '<div style="display:flex;gap:3px;margin-bottom:16px">'
     + steps.map((s,i)=>{
@@ -5506,7 +5514,7 @@ function _srStep7() {
   const mail=ecEnabled();
   document.getElementById('modalTitle').textContent = 'New Reservation';
   document.getElementById('modalBody').innerHTML =
-    _srHeader()
+    _srHeader(true)
     + _srProgress(7)
     +'<div style="font-family:var(--mono);font-size:0.72rem;color:var(--text2);margin-bottom:14px;line-height:1.8">'
     +'<span style="color:var(--gold);font-weight:700">'+_sr.guests+'p</span>'
@@ -5514,7 +5522,7 @@ function _srStep7() {
     +' · <span style="color:var(--gold2)">'+_sr.initials+'</span>'
     +'</div>'
     +'<div class="form-row"><label class="form-label" style="font-size:0.85rem;margin-bottom:4px">Any notes?</label>'
-    +'<div style="font-family:var(--mono);font-size:0.62rem;color:var(--text3);margin-bottom:10px">Allergies, dietary restrictions, special requests — or skip.'+(mail?' If they want an email, the guest will read this note.':'')+'</div>'
+    +'<div style="font-family:var(--mono);font-size:0.62rem;color:var(--text3);margin-bottom:10px">Allergies, dietary restrictions, special requests — or skip.'+(mail?' The guest sees this if you email them.':'')+'</div>'
     +'<select class="form-select" id="srNoteType" style="margin-bottom:8px">'
     +'<option value="">— No note —</option>'
     +'<option value="allergy">🚨 Allergy</option>'
@@ -5525,50 +5533,27 @@ function _srStep7() {
     +'</select>'
     +'<input class="form-input" id="srNoteText" type="text" placeholder="Describe in max 10 words…" maxlength="80"'
     +' oninput="checkNoteWordLimit_sr()"'
-    +' onkeydown="if(event.key===\'Enter\'){event.preventDefault();'+(mail?'srNext7':'srSave')+'()}">'
+    +' onkeydown="if(event.key===\'Enter\'){event.preventDefault();'+(mail?'srConfirm':'srSave')+'()}">'
     +'<div id="noteWordErr" style="font-family:var(--mono);font-size:0.6rem;color:#c04040;margin-top:3px;display:none">Max 10 words</div>'
     +'</div>'
+    +(mail?'<div class="form-row sr-mail"><label class="form-label" for="srEmail" style="font-size:0.85rem;margin-bottom:8px">Email confirmation <span class="opt">(optional)</span></label>'
+      +'<input class="form-input" id="srEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" placeholder="Guest email, or leave blank"'
+      +' value="'+escHtml(_sr.email||'')+'" oninput="srEmailInput()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();srConfirm()}"></div>':'')
     +'<div id="srErr" style="display:none;font-family:var(--mono);font-size:0.67rem;color:#c04040;margin-bottom:8px"></div>'
     +'<div style="display:flex;gap:8px">'
     +'<button class="btn-outline" style="flex:0 0 80px;padding:12px" onclick="_srStep6()">← Back</button>'
-    +(mail?_srContinueBtn('Continue','srNext7'):'<button class="btn-gold" style="flex:1;padding:14px" onclick="srSave()">✓ Confirm Reservation</button>')
+    +(mail?'<button class="btn-gold" id="srConfirmBtn" style="flex:1;padding:14px" onclick="srConfirm()">'+ecBtnLabel(_sr.email,_sr.needsApproval&&!isManager())+'</button>':'<button class="btn-gold" style="flex:1;padding:14px" onclick="srSave()">✓ Confirm Reservation</button>')
     +'</div>'
     +(mail?'':'<button onclick="srSave()" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:1px solid var(--border2);border-radius:var(--r);font-family:var(--mono);font-size:0.67rem;color:var(--text3);cursor:pointer">Skip — no notes</button>');
   showModal();
   setTimeout(()=>document.getElementById('srNoteType')?.focus(),80);
 }
 
-function srNext7() {
-  _sr.noteType=document.getElementById('srNoteType')?.value||'';
-  _sr.noteText=sanitizeText(document.getElementById('srNoteText')?.value,120);
-  _srStep8();
-}
-
-/* ── STEP 8: Email confirmation (optional) + final check, then save ── */
-function _srStep8() {
-  document.getElementById('modalTitle').textContent = 'New Reservation';
-  document.getElementById('modalBody').innerHTML =
-    _srHeader()
-    + _srProgress(8)
-    +'<div class="form-row"><label class="form-label" for="srEmail" style="font-size:0.85rem;margin-bottom:8px">Email confirmation?</label>'
-    +'<input class="form-input" id="srEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" placeholder="Guest email, or leave blank"'
-    +' style="font-size:1.1rem;padding:13px" oninput="srEmailInput()"'
-    +' onkeydown="if(event.key===\'Enter\'){event.preventDefault();srConfirm()}"></div>'
-    + ecPreview('hibachi', dateKey(currentDate), _sr)
-    +'<div id="srErr" role="alert" style="display:none;font-family:var(--mono);font-size:0.8rem;color:#c04040;margin-bottom:8px"></div>'
-    +'<div style="display:flex;gap:8px">'
-    +'<button class="btn-outline" style="flex:0 0 80px;padding:12px" onclick="srEmailBack()">← Back</button>'
-    +'<button class="btn-gold" id="srConfirmBtn" style="flex:1;padding:14px" onclick="srConfirm()">'+ecBtnLabel(_sr.email,_sr.needsApproval&&!isManager())+'</button>'
-    +'</div>';
-  showModal();
-  setTimeout(()=>document.getElementById('srEmail')?.focus(),80);
-}
 function srEmailInput() {
   _sr.email=document.getElementById('srEmail').value.trim();
   const b=document.getElementById('srConfirmBtn'); if (b) b.textContent=ecBtnLabel(_sr.email,_sr.needsApproval&&!isManager());
   _srErr('');
 }
-function srEmailBack() { _sr.email=document.getElementById('srEmail')?.value.trim()||''; _srStep7(); }
 function srConfirm() {
   _sr.email=document.getElementById('srEmail')?.value.trim()||'';
   if (_sr.email && !ecValid(_sr.email)) return _srErr('Check the email address, or clear it to book without one.');
@@ -6068,6 +6053,7 @@ function openDiningModal(existing) {
   const tableRow=sdDay?'<div class="form-row"><label class="form-label">Table</label>'
     +'<input type="hidden" id="dTable" value="'+escHtml(existing?normTable(existing.table):'')+'"><div id="dTableWrap"></div></div>':'';
   document.getElementById('modalBody').innerHTML=''
+    +bigDateHTML('')
     +specialDiningBannerHtml(currentDate)
     +'<div class="form-row"><label class="form-label">Guest Name *</label>'
     +'<input class="form-input" id="dName" type="text" placeholder="Last name or full name" value="'+escHtml(existing?existing.name||'':'')+'"></div>'
@@ -6081,7 +6067,7 @@ function openDiningModal(existing) {
     +'<div class="form-row"><label class="form-label">Notes</label>'
     +'<textarea class="form-textarea" id="dNotes" placeholder="Allergies, preferences…">'+escHtml(existing?existing.notes||'':'')+'</textarea></div>'
     +(ecEnabled()?'<div class="form-row"><label class="form-label">Seating request</label>'+ecSeatRow('dSeat',existing?existing.seatPref:'')+'</div>':'')
-    +(!existing&&ecEnabled()?'<div class="form-row"><label class="form-label" for="dEmail">Email confirmation (optional)</label><input class="form-input" id="dEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Guest email. They will also see the notes."></div>':'')
+    +(!existing&&ecEnabled()?'<div class="form-row"><label class="form-label" for="dEmail">Email confirmation (optional)</label><input class="form-input" id="dEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Guest email, or leave blank"></div>':'')
     +'<div id="formErr"></div>'
     +'<button class="btn-gold" onclick="saveDining(\''+dateKey(currentDate)+'\',\''+(existing?existing.id||'':'')+'\')">'+( existing?'✓ Update':'✓ Add to Dining')+'</button>'
     +(existing&&ecEnabled()?'<button type="button" class="btn-outline" style="width:100%;padding:12px;margin-top:10px" onclick="closeModal();ecOpen(\'dining\',\''+dateKey(currentDate)+'\',\''+existing.id+'\')">✉️ Email confirmation: '+ecStatus(existing)+'</button>':'')
@@ -7715,14 +7701,14 @@ window._preloadAllReservations = preloadAllReservations;
   function closeBook(){ $('iosScrim').classList.remove('on'); $('iosBook').classList.remove('on'); document.body.style.overflow=''; S.book=null; }
   function renderBook(){
     const B = S.book; if (!B) return;
-    const steps = B.kind==='dining' ? ['date','party','dtime','dname','dphone','dnotes'].concat(ecEnabled()?['demail']:[]) : ['date','party','time'];
+    const steps = B.kind==='dining' ? ['date','party','dtime','dname','dphone','dnotes'] : ['date','party','time'];
     const total = B.kind==='dining' ? steps.length : steps.length+1; // hibachi continues in the tracker's own steps
     $('iosBProg').style.width = ((B.step+1)/total*100)+'%';
     $('iosBCount').textContent = (B.kind==='dining' ? 'Dining, ' : '') + `Step ${B.step+1} of ${total}`;
     $('iosBBack').innerHTML = B.step>0 ? '<svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Back' : '';
     const body = $('iosBBody');
     body.className = 'i-sbody ' + (B.dir==='back' ? 'i-back' : 'i-in'); void body.offsetWidth; body.scrollTop = 0;
-    ({date:stepDate, party:stepParty, time:stepTime, dtime:stepDTime, dname:stepDName, dphone:stepDPhone, dnotes:stepDNotes, demail:stepDEmail})[steps[B.step]](body);
+    ({date:stepDate, party:stepParty, time:stepTime, dtime:stepDTime, dname:stepDName, dphone:stepDPhone, dnotes:stepDNotes})[steps[B.step]](body);
   }
   function go(step, dir){ S.book.step = step; S.book.dir = dir||'in'; renderBook(); }
 
@@ -7851,13 +7837,19 @@ window._preloadAllReservations = preloadAllReservations;
   }
   function stepDNotes(el){
     const B = S.book, mail = ecEnabled(), tags = ['Allergy','Birthday','Anniversary','High chair'].concat(mail?[]:['Window']);
+    const dBtn = () => mail && (B.email||'').trim() ? ecBtnLabel(B.email) : 'Book table';
     const sdk = dateKey(currentDate), sdDay = specialDiningDay(sdk);
     const needTbl = inFcfsWindow(sdk, B.time);
     if (needTbl && B.table && B.table!=='OTHER' && !fcfsOpen(sdk,null).includes(B.table)) B.table = '';
     const tblHtml = needTbl ? `<div class="i-q" style="margin-top:4px">Pick a table</div><div class="i-hint">First come, first serve from 3:30 to 6:00</div><div id="iosDTblWrap" style="margin-bottom:14px"></div>` : '';
-    el.innerHTML = `${tblHtml}<div class="i-q">Any notes?</div>${dSum()}<div class="i-chips">${tags.map(t=>`<button type="button" class="i-chip${B.noteTag===t?' sel':''}" data-t="${t}">${t}</button>`).join('')}</div>
-      ${mail?'<div class="i-hint">Seating request</div>'+ecSeatRow('iosDSeat',B.seat):''}<div class="i-field"><textarea id="iosDNotes" placeholder="Allergies, preferences…">${esc(B.notes)}</textarea></div><div class="i-err" id="iosDErr"></div>
-      ${mail?'<div class="i-hint">If they want an email, the guest will read this.</div>':''}<button type="button" class="i-btn" id="iosDSave">${mail?'Continue':'Book table'}</button>`;
+    el.innerHTML = `${bigDateHTML(B.time)}<div class="i-hint" style="margin-bottom:22px">${B.party}p · ${esc(B.name)}${B.phone ? ' · ' + esc(B.phone) : ''}</div>${tblHtml}<div class="i-q" style="margin-bottom:12px">Any notes?</div><div class="i-chips">${tags.map(t=>`<button type="button" class="i-chip${B.noteTag===t?' sel':''}" data-t="${t}">${t}</button>`).join('')}</div>
+      ${mail?'<div class="i-hint">Seating request</div>'+ecSeatRow('iosDSeat',B.seat):''}<div class="i-field"><textarea id="iosDNotes" placeholder="Allergies, preferences…">${esc(B.notes)}</textarea></div>${mail?`<div class="i-hint" style="margin:-4px 0 22px">The guest sees this if you email them.</div><div class="i-q" style="margin-bottom:10px">Email confirmation <span class="opt">(optional)</span></div><div class="i-field"><input id="iosDEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" aria-label="Guest email" placeholder="Guest email, or leave blank" value="${esc(B.email||'')}"></div>`:''}<div class="i-err" id="iosDErr" role="alert"></div>
+      <button type="button" class="i-btn" id="iosDSave">${dBtn()}</button>`;
+    if (mail) {
+      const inp = $('iosDEmail');
+      inp.oninput = () => { B.email = inp.value.trim(); $('iosDSave').textContent = dBtn(); $('iosDErr').textContent = ''; };
+      inp.onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); $('iosDSave').click(); } };
+    }
     if (mail) $('iosDSeat').addEventListener('click', () => { B.seat = ecSeatOf('iosDSeat'); });
     el.querySelectorAll('.i-chip').forEach(c => c.onclick = () => { B.noteTag = B.noteTag===c.dataset.t ? '' : c.dataset.t; el.querySelectorAll('.i-chip').forEach(x=>x.classList.toggle('sel', x.dataset.t===B.noteTag)); });
     $('iosDNotes').oninput = e => { B.notes = e.target.value; };
@@ -7873,25 +7865,10 @@ window._preloadAllReservations = preloadAllReservations;
     }
     $('iosDSave').onclick = () => {
       if (!mail) return safe(saveDiningIos);
-      const tErr = needTbl ? fcfsValidate(sdk, B.time, normTable(B.table), null) : '';
-      if (tErr) { $('iosDErr').textContent = tErr; return; }
-      go(6,'in');
-    };
-  }
-  function stepDEmail(el){
-    const B = S.book, notes = ecSeatNotes([B.noteTag, (B.notes||'').trim()].filter(Boolean).join(': '), B.seat);
-    el.innerHTML = `<div class="i-q">Email confirmation?</div><div class="i-field"><input id="iosDEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" aria-label="Guest email" placeholder="Guest email, or leave blank" value="${esc(B.email||'')}"></div>`
-      + ecPreview('dining', dateKey(currentDate), { name:B.name, guests:B.party, time:B.time, phone:B.phone, notes, seatPref:B.seat })
-      + `<div class="i-err" id="iosDErr" role="alert"></div><button type="button" class="i-btn" id="iosDSave">${ecBtnLabel(B.email)}</button>`;
-    const inp = $('iosDEmail'), nx = () => {
-      B.email = inp.value.trim();
+      B.email = $('iosDEmail').value.trim();
       if (B.email && !ecValid(B.email)) { $('iosDErr').textContent = 'Check the email address, or clear it to book without one.'; return; }
       safe(saveDiningIos);
     };
-    inp.oninput = () => { B.email = inp.value.trim(); $('iosDSave').textContent = ecBtnLabel(B.email); $('iosDErr').textContent = ''; };
-    inp.onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); nx(); } };
-    $('iosDSave').onclick = nx;
-    setTimeout(()=>inp.focus(), 340);
   }
   // Fills the tracker's own dining form invisibly and calls saveDining(), so the write is identical to the classic screen.
   async function saveDiningIos(){
@@ -8202,6 +8179,17 @@ body.ios-mode #ecBox { background:var(--i-card); border:0; }
 #ecBox button { flex:1; min-height:50px; border-radius:12px; font-family:var(--sans); font-size:17px; font-weight:600; cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--text); }
 #ecBox button.main { background:#B8232B; border-color:#B8232B; color:#fff; }
 #ecBox button:disabled { opacity:.55; }
+.big-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; line-height:1.15; font-family:var(--serif); font-weight:800; font-size:2rem; color:var(--gold-light); }
+.big-date .bd-t { color:var(--gold); }
+.sr-big { padding:6px 0 14px; border-bottom:1px solid var(--border2); margin-bottom:16px; }
+.sr-big .appr-pill { display:inline-block; margin-top:8px; }
+.modal-body > .big-date { margin-bottom:16px; }
+body.ios-mode .big-date, body.ios-mode .sr-big .big-date { font-family:var(--sans) !important; font-size:34px !important; font-weight:800 !important; letter-spacing:-.02em; color:var(--i-label) !important; margin-bottom:4px; }
+body.ios-mode .big-date .bd-t { color:var(--i-accent) !important; }
+body.ios-mode .sr-big { border:0 !important; padding:0 !important; margin:0 0 12px !important; }
+.sr-mail { margin-top:20px; }
+.opt { font-weight:400; color:var(--text2); }
+body.ios-mode .opt { font-size:17px; font-weight:400; color:var(--i-label2); }
 #ecToast { position:fixed; z-index:1210; left:50%; top:calc(58px + env(safe-area-inset-top,0px)); transform:translateX(-50%); width:max-content; max-width:min(420px,calc(100% - 32px)); box-sizing:border-box; display:none; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; background:#2b2b2d; color:#fff; font:500 15px/1.35 var(--sans); box-shadow:0 6px 24px rgba(0,0,0,.3); overflow-wrap:anywhere; pointer-events:none; }
 #ecToast.bad { pointer-events:auto; }
 #ecToast.on { display:flex; }
@@ -8249,7 +8237,7 @@ body.ios-mode .ec-seatrow button { background:var(--i-card) !important; border-r
       + '<br>' + seat + (r.phone ? '<br>' + escHtml(r.phone) : '') + '<div class="n">Requests: ' + escHtml(requestText(kind, r) || 'None') + '</div></div>';
   };
   window.ecValid = v => validEmail(String(v||'').trim());
-  window.ecBtnLabel = (v, pending) => !String(v||'').trim() ? 'Confirm, no email' : pending ? 'Confirm, email once approved' : 'Confirm and send email';
+  window.ecBtnLabel = (v, pending) => !String(v||'').trim() ? '✓ Confirm Reservation' : pending ? 'Confirm, email once approved' : 'Confirm and send email';
   window.ecSeatRow = (id, seat) => '<div class="ec-seatrow" id="' + id + '">' + ['','Window','Room'].map(s => '<button type="button" data-s="' + s + '" class="' + (s===(seat||'') ? 'sel' : '') + '" aria-pressed="' + (s===(seat||'')) + '" onclick="ecPickSeat(this)">' + (s||'None') + '</button>').join('') + '</div>';
   window.ecPickSeat = btn => btn.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('sel', x===btn); x.setAttribute('aria-pressed', x===btn); });
   window.ecSeatOf = id => { const b = document.querySelector('#' + id + ' button.sel'); return b ? b.dataset.s : ''; };
