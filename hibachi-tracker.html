@@ -2605,6 +2605,8 @@ function getChefsAtTime(dow, timeMins, dateStr) {
   // Check if a chef was removed for this specific date (non-recurring, manual only)
   const dk = dateStr || dateKey(currentDate);
   const reduction = chefDayOverrides[dk] || 0;
+  const extra = DATE_SLOT_OVERRIDES[dk]?.chefs?.[minutesToTime(timeMins)];
+  if (extra && new Date(dk+'T12:00:00').getDay() === dow) return Math.max(1, extra - reduction);
   const sched = CHEF_SCHEDULE[dow];
   if (!sched) return 0;
   for (const seg of [...sched].reverse()) {
@@ -2617,9 +2619,10 @@ function getChefsAtTime(dow, timeMins, dateStr) {
 
 /* ── ONE-OFF DATE SLOT OVERRIDES ──
    Specific dates only (not recurring). add = extra bookable slots, remove = slots not allowed.
-   Dec 31 2026 (Thu, New Year's Eve): 8:30 grill bookable, NO 6:00 grill. */
+   chefs = chefs on for an added slot that falls after the normal closing time.
+   Dec 31 2026 (Thu, New Year's Eve): 8:30 and 9:00 grill bookable, NO 6:00 grill. */
 const DATE_SLOT_OVERRIDES = {
-  '2026-12-31': { add: ['20:30'], remove: ['18:00'] }
+  '2026-12-31': { add: ['20:30','21:00'], remove: ['18:00'], chefs: { '21:00': 2 } }
 };
 function isSlotDisallowed(dk, slot) {
   const o = DATE_SLOT_OVERRIDES[dk];
@@ -3634,7 +3637,7 @@ function printDailySheet() {
   let hRowsHtml='';
   hSlots.forEach(slot=>{
     const rows=hSlotGroups[slot]||[];
-    hRowsHtml+=`<div class="sl">${escHtml(slot!=='?'?displayTime(slot):slot)}</div>`;
+    hRowsHtml+=`<div class="sl slh"><span class="slt">${escHtml(slot!=='?'?displayTime(slot):slot)}</span><span class="fb">__P / FULL</span></div>`;
     rows.forEach((r,i)=>{
       const grillStr=r.isDouble?`${r.grill}+${r.grill2}`:(r.grill||'?');
       const isLarge=(r.guests||0)>=15;
@@ -3644,6 +3647,7 @@ function printDailySheet() {
         <span class="cm">${escHtml(r.name||'Guest')}${noteHtml(r)}</span>
         <span class="cp">${escHtml(r.phone||'')}</span>
         <span class="cg">${escHtml(grillStr)}</span>
+        <span class="gb"></span>
       </div>`;
     });
   });
@@ -3677,23 +3681,34 @@ body{font-family:'DM Mono','Courier New',monospace;font-size:12px;color:#111;bac
   border-bottom:2px solid #111;padding-bottom:4px;margin-bottom:0;flex-shrink:0;display:flex}
 .ph-n{width:26px;flex-shrink:0;text-align:right;padding-right:6px}
 .ph-m{flex:1}
-.ph-p{width:108px;flex-shrink:0}
+.ph-p{width:92px;flex-shrink:0;padding-left:6px}
 .ph-g{width:28px;flex-shrink:0;text-align:center}
+.ph-b{width:calc(0.45in + 3px);flex-shrink:0}
 .dph-n{width:26px;flex-shrink:0;text-align:right;padding-right:6px}
 .dph-m{flex:1}
-.dph-p{width:88px;flex-shrink:0}
+.dph-p{width:88px;flex-shrink:0;padding-left:5px}
 .rows{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
-.sl{font-family:Georgia,serif;font-size:12px;font-weight:600;color:#777;background:#ebebeb;
+.sl{font-family:Georgia,serif;font-size:12px;font-weight:700;color:#111;background:#ebebeb;
   padding:2px 6px;border-top:1px solid #d0d0d0;border-bottom:1px solid #d0d0d0;flex-shrink:0;letter-spacing:0.02em}
 .dr{display:flex;align-items:center;border-bottom:1px solid #e4e4e4;flex:1;min-height:18px;overflow:hidden}
 .ev{background:#fff}.od{background:#f7f7f7}.lh{background:#ddeeff!important;font-weight:700}
 .cn{width:26px;flex-shrink:0;font-weight:700;font-size:12px;text-align:right;padding-right:6px}
 .cm{flex:1;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:4px}
-.cp{width:108px;flex-shrink:0;font-size:11px;color:#444;white-space:nowrap;overflow:hidden}
-.cg{width:28px;flex-shrink:0;font-size:10px;font-weight:700;color:#555;text-align:center}
+.cp{width:92px;flex-shrink:0;font-size:9.35px;font-weight:400;color:#b2b2b2;white-space:nowrap;overflow:hidden;padding-left:5px}
+.cg{width:28px;flex-shrink:0;font-size:8.5px;font-weight:700;color:#b2b2b2;justify-content:center}
 .dn{width:26px;flex-shrink:0;font-weight:700;font-size:12px;text-align:right;padding-right:6px}
 .dm{flex:1;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:4px}
-.dph{width:88px;flex-shrink:0;font-size:11px;color:#444;white-space:nowrap;overflow:hidden}
+.dph{width:88px;flex-shrink:0;font-size:9.35px;font-weight:400;color:#b2b2b2;white-space:nowrap;overflow:hidden;padding-left:4px}
+/* faint guide lines between sections, full row height */
+.cp,.cg,.dph{align-self:stretch;display:flex;align-items:center;border-left:1px dashed #e1e1e1}
+/* pen boxes: they fill the existing row, never make it taller */
+.gb{width:0.45in;flex-shrink:0;align-self:stretch;margin:1px 0 1px 3px;border:1px dotted #999;background:#fff}
+.slh{position:relative}
+.slt{display:inline-block;min-width:38px}
+.fb{position:absolute;left:46px;top:0;bottom:0;width:0.9in;border:1px dotted #999;background:#fff;display:flex;align-items:center;justify-content:center;
+  font-family:'DM Mono','Courier New',monospace;font-size:8pt;line-height:1;font-weight:400;letter-spacing:0;color:#bbb}
+/* keep the light greys exactly as set instead of letting the browser darken or drop them */
+.cp,.cg,.dph,.gb,.fb{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .badge{display:inline-block;font-size:7px;font-weight:700;padding:0 3px;border-radius:2px;margin-left:3px;vertical-align:middle;letter-spacing:0.04em}
 .badge-a{background:#fee;color:#c00;border:1px solid #faa}
 .badge-r{background:#fff8e1;color:#a60;border:1px solid #fcc}
@@ -3707,7 +3722,7 @@ body{font-family:'DM Mono','Courier New',monospace;font-size:12px;color:#111;bac
   <div class="hp">
     <div class="ph">
       <span class="ph-n">#</span><span class="ph-m">Name</span>
-      <span class="ph-p">Phone</span><span class="ph-g">Gr.</span>
+      <span class="ph-p">Phone</span><span class="ph-g">Gr.</span><span class="ph-b"></span>
     </div>
     <div class="rows">${hRowsHtml}</div>
   </div>
