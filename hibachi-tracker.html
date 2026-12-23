@@ -2231,8 +2231,9 @@ function cardRequired(guests, bookingDateKey) {
 }
 
 // A card counts as "on file" if it's still in Firebase or was already sent to the vault.
-// Booked-on date as dd/mm, shown beside the initials
-function bookedDDMM(r) { const s=String(r&&r.bookedOn||''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8,10)+'/'+s.slice(5,7) : ''; }
+// Booked-on date as a 2-letter month + day (DE/05), shown beside the initials
+const MONTH_CODES = ['JA','FE','MR','AP','MY','JN','JL','AU','SE','OC','NO','DE'];
+function bookedDDMM(r) { const s=String(r&&r.bookedOn||''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? (MONTH_CODES[+s.slice(5,7)-1]||'')+'/'+s.slice(8,10) : ''; }
 function hasCardOnFile(r) { return !!(r && (r.card || r.cardCaptured)); }
 
 // Flags card numbers that are likely fake: any digit repeated 4+ times in a
