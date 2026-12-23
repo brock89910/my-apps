@@ -2231,6 +2231,8 @@ function cardRequired(guests, bookingDateKey) {
 }
 
 // A card counts as "on file" if it's still in Firebase or was already sent to the vault.
+// Booked-on date as dd/mm, shown beside the initials
+function bookedDDMM(r) { const s=String(r&&r.bookedOn||''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8,10)+'/'+s.slice(5,7) : ''; }
 function hasCardOnFile(r) { return !!(r && (r.card || r.cardCaptured)); }
 
 // Flags card numbers that are likely fake: any digit repeated 4+ times in a
@@ -3844,7 +3846,7 @@ function renderTimeSlots() {
             +'<div class="res-row-meta">'
             +(isSoon?'<span class="soon-badge">SEAT NOW</span>':'')
             +(r.phone?'<span style="font-size:0.6rem">'+escHtml(r.phone)+'</span>':'')
-            +(r.initials?'<span class="res-row-badge">'+escHtml(r.initials)+'</span>':'')
+            +((r.initials||bookedDDMM(r))?'<span class="res-row-badge">'+escHtml([r.initials,bookedDDMM(r)].filter(Boolean).join(' · '))+'</span>':'')
             +'<button class="res-delete-btn" title="Delete reservation" onclick="event.stopPropagation();quickDeleteRes(\''+key+'\',\''+r.id+'\',\''+escHtml(r.name||'Guest')+'\')">✕</button>'
             +'</div>';
           row.onclick=()=>openHibachiModal(slot,r.id);
@@ -4027,7 +4029,7 @@ function _openHibachiModalInner(slot, editId) {
     +'<div class="form-grid"><div class="form-row" style="margin:0"><label class="form-label">Staff Initials *</label>'
     +'<input class="form-input" id="fInitials" type="text" maxlength="4" placeholder="JS" value="'+escHtml(existing?existing.initials||'':'')+'"></div>'
     +'<div class="form-row" style="margin:0"><label class="form-label">Booked On</label>'
-    +'<input class="form-input" id="fBookedOn" type="date" value="'+(existing?existing.bookedOn||'':new Date().toISOString().slice(0,10))+'"></div></div>'
+    +'<input class="form-input" id="fBookedOn" type="date" value="'+(existing?existing.bookedOn||'':dateKey(new Date()))+'"></div></div>'
     +'<div class="form-row"><label class="form-label">Note Type</label>'
     +'<div style="display:flex;gap:7px">'
     +'<select class="form-select" id="fNoteType" style="flex:0 0 140px" onchange="checkNoteWordLimit()">'
@@ -5367,7 +5369,7 @@ async function _srSaveImpl() {
 
   const data={
     name:_sr.name, guests:_sr.guests, phone:_sr.phone,
-    initials:_sr.initials, bookedOn:new Date().toISOString().slice(0,10),
+    initials:_sr.initials, bookedOn:dateKey(new Date()),
     notes:_sr.noteText, noteType:_sr.noteType, noteText:_sr.noteText,
     slot:_sr.slot, grill:finalAssign.grill, grill2:finalAssign.grill2||null,
     isDouble:finalAssign.isDouble||false, updatedAt:Date.now(),
@@ -6858,7 +6860,7 @@ window._preloadAllReservations = preloadAllReservations;
     if (sus) tags.push('<span class="i-tag sus">Check card</span>');
     else if (r.cardCaptured) tags.push('<span class="i-tag ok">Card</span>');
     const name = getDisplayName(r.id, r.name, key);
-    const sub = [r.phone, r.initials].filter(Boolean).map(esc).join('  ');
+    const sub = [r.phone, [r.initials, bookedDDMM(r)].filter(Boolean).join(' · ')].filter(Boolean).map(esc).join('  ');
     const big = (r.guests||0) >= DOUBLE_GRILL_MIN_GUESTS, ovr = !!(r.managerOverride || r.overrideBooked);
     return `<div class="i-sw" data-sw="${esc(r.id)}"><button type="button" class="i-swdel" data-del="${esc(r.id)}" tabindex="-1">Delete</button>`
       + `<div class="i-row${soon?' soon':''}${r.isDraft?' draft':''}${pend?' pend':''}${big?' big':''}${big&&ovr?' ovr':''}${sus?' sus':''}" role="button" tabindex="0" data-res="${esc(r.id)}" data-slot="${slot}">`
